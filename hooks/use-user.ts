@@ -1,32 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { UserProfile } from "@/types/user.type";
+import { useQuery } from "@tanstack/react-query";
 
 export function useUser() {
-  const [user, setUser] = useState<{
-    name: string;
-    email: string;
-    picture: string;
-  } | null>(null);
+  const {
+    data: user,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<UserProfile>({
+    queryKey: ["user-profile"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/me");
+      const data = await res.json();
+      if (data.error) throw new Error("Failed to fetch user");
+      return data;
+    },
+    staleTime: 1000 * 60 * 5, // cache valid for 5 minutes
+    retry: 1, // retry once on failure
+  });
 
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function fetchUser() {
-      try {
-        const res = await fetch("/api/auth/me");
-        const data = await res.json();
-
-        if (!data.error) setUser(data);
-      } catch (err) {
-        console.error("Error fetching user:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchUser();
-  }, []);
-
-  return { user, loading };
+  return {
+    user,
+    loading: isLoading,
+    error: isError,
+    refetch,
+  };
 }

@@ -1,31 +1,25 @@
-// app/events/layout.tsx (server component)
-import { getAccessToken, getProfileFromToken } from "@/actions/google-calendar";
+import { getAccessToken } from "@/actions/user.actions";
 import Navbar from "@/components/navbar";
+import AppSidebar from "@/components/sidebar/AppSidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { redirect } from "next/navigation";
 import React from "react";
 
 const EventsLayout = async ({ children }: { children: React.ReactNode }) => {
-  // ensure token exists (your existing helper)
   const token = await getAccessToken();
-  if (!token) {
-    // redirect to login page from parent page or simply render children if you prefer server redirect
-    // but layout cannot redirect directly, so we'll let individual pages redirect.
-  }
 
-  // Optionally fetch user profile for navbar (light-weight)
-  let user = null;
-  try {
-    user = await getProfileFromToken(); // implement below helper in actions/google-calendar
-  } catch {
-    user = null;
+  if (!token) {
+    redirect("/login");
   }
 
   return (
-    <div className="min-h-screen flex flex-col ">
-      <Navbar user={user} />
-      <main className="flex-1 py-8">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">{children}</div>
+    <SidebarProvider>
+      <AppSidebar />
+      <main className=" h-dvh w-full flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex flex-col w-full">{children}</div>
       </main>
-    </div>
+    </SidebarProvider>
   );
 };
 

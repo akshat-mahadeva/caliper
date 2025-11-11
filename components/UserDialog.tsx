@@ -6,22 +6,56 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
+import { useUser } from "@/hooks/use-user";
 
-export default function UserDialog({
-  open,
-  setOpen,
-  user,
-}: {
-  open: boolean;
-  setOpen: (v: boolean) => void;
-  user?: { name?: string; email?: string; picture?: string };
-}) {
+export default function UserDialog({ icon }: { icon?: boolean }) {
+  const { user, loading } = useUser();
+
+  if (loading || !user) {
+    return null;
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-sm">
+    <Dialog>
+      <DialogTrigger asChild>
+        {icon ? (
+          <Button variant="ghost" className="p-0 w-8 h-8 rounded-full">
+            <Image
+              src={user.picture || "/default-avatar.png"}
+              width={36}
+              height={36}
+              alt={user.name || "User"}
+              className="rounded-full"
+            />
+          </Button>
+        ) : (
+          <button
+            aria-label="Open profile"
+            className="flex items-center gap-2 rounded px-2 py-1 hover:bg-accent"
+          >
+            <Image
+              src={user.picture || "/default-avatar.png"}
+              width={36}
+              height={36}
+              alt={user.name || "User"}
+              className="rounded-full"
+            />
+            <div className="hidden sm:flex flex-col text-left">
+              <span className="text-sm font-medium leading-none">
+                {user.name}
+              </span>
+              <span className="text-xs text-muted-foreground leading-none">
+                {user.email}
+              </span>
+            </div>
+          </button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md w-full">
         <DialogHeader>
           <div className="flex items-center gap-4">
             <Image

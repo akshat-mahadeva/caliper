@@ -1,107 +1,96 @@
 "use server";
 
-import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { getAccessToken } from "./user.actions";
+import type {
+  CreateEventParams,
+  UpdateEventParams,
+  DeleteEventParams,
+  GetEventByIdParams,
+  GoogleCalendarListResponse,
+  GoogleCalendarEvent,
+} from "@/types/google-calendar.type";
 
-const GOOGLE_CALENDAR_API = "https://www.googleapis.com/calendar/v3";
+const GOOGLE_CALENDAR_API = process.env.GOOGLE_CALENDAR_API;
 
-export async function getAccessToken() {
-  const token = (await cookies()).get("google_access_token")?.value;
-  if (!token) throw new Error("Missing access token");
-  return token;
-}
-
-export async function createEvent(eventData: {
-  summary: string;
-  description?: string;
-  start: string; // ISO string
-  end: string; // ISO string
-  attendees?: { email: string }[];
-}) {
+export async function getEvents(): Promise<GoogleCalendarListResponse> {
   const accessToken = await getAccessToken();
+  const res = await fetch(`${GOOGLE_CALENDAR_API}/calendars/primary/events`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
 
-  const body = {
-    summary: eventData.summary,
-    description: eventData.description,
-    start: {
-      dateTime: eventData.start,
-      timeZone: "Asia/Kolkata", // set your local timezone here
-    },
-    end: {
-      dateTime: eventData.end,
-      timeZone: "Asia/Kolkata",
-    },
-    attendees: eventData.attendees || [],
-  };
-
-  const res = await fetch(
-    `${GOOGLE_CALENDAR_API}/calendars/primary/events?sendUpdates=all`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    }
-  );
-
-  if (!res.ok) {
-    const err = await res.text();
-    console.error("Create Event Error:", err);
-    throw new Error(`Failed to create event: ${err}`);
-  }
-
-  revalidatePath("/events");
+  if (!res.ok) throw new Error("Failed to fetch events");
   return res.json();
 }
 
-export async function getEvents() {
+export async function getEventById({
+  eventId,
+}: GetEventByIdParams): Promise<GoogleCalendarEvent> {
   const accessToken = await getAccessToken();
-
-  const now = new Date().toISOString();
-  const res = await fetch(
-    `${GOOGLE_CALENDAR_API}/calendars/primary/events?timeMin=${now}&singleEvents=true&orderBy=startTime`,
-    {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: "no-store",
-    }
-  );
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Failed to fetch events: ${err}`);
-  }
-
-  return res.json();
-}
-
-export async function getEventById(eventId: string) {
-  const accessToken = await getAccessToken();
-
   const res = await fetch(
     `${GOOGLE_CALENDAR_API}/calendars/primary/events/${eventId}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
-      cache: "no-store",
     }
   );
 
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Failed to fetch event: ${err}`);
-  }
-
+  if (!res.ok) throw new Error("Failed to fetch event");
   return res.json();
 }
 
-export async function getProfileFromToken() {
+export async function createEvent(data: CreateEventParams) {
   const accessToken = await getAccessToken();
-  if (!accessToken) throw new Error("No token");
-  const res = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
+  const res = await fetch(`${GOOGLE_CALENDAR_API}/calendars/primary/events`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      summary: data.summary,
+      description: data.description,
+      start: { dateTime: data.start },
+      end: { dateTime: data.end },
+      attendees: data.attendees?.map((email) => ({ email })),
+    }),
   });
-  if (!res.ok) throw new Error("Failed to fetch profile");
+
+  if (!res.ok) throw new Error("Failed to create event");
   return res.json();
+}
+
+export async function updateEvent({
+  eventId,
+  updates,
+}: UpdateEventParams): Promise<GoogleCalendarEvent> {
+  const accessToken = await getAccessToken();
+  const res = await fetch(
+    `${GOOGLE_CALENDAR_API}/calendars/primary/events/${eventId}`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(updates),
+    }
+  );
+
+  if (!res.ok) throw new Error("Failed to update event");
+  return res.json();
+}
+
+export async function deleteEvent({
+  eventId,
+}: DeleteEventParams): Promise<void> {
+  const accessToken = await getAccessToken();
+  const res = await fetch(
+    `${GOOGLE_CALENDAR_API}/calendars/primary/events/${eventId}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+
+  if (!res.ok) throw new Error("Failed to delete event");
 }
