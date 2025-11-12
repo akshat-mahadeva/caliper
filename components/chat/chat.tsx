@@ -203,7 +203,7 @@ const Chat = () => {
           value={input}
           placeholder="Say something..."
           onChange={(e) => setInput(e.currentTarget.value)}
-          className="pr-12 h-24 rounded-2xl outline-none ring-0"
+          className="pr-12 h-24"
         />
         <PromptInputSubmit
           status={status === "streaming" ? "streaming" : "ready"}

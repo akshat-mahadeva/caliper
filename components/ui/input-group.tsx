@@ -152,7 +152,7 @@ function InputGroupTextarea({
     <Textarea
       data-slot="input-group-control"
       className={cn(
-        "flex-1 resize-none rounded-xl border border-blue-500 bg-white dark:bg-transparent py-3 shadow-none focus-visible:ring-0",
+        "flex-1 resize-none rounded-xl border-border bg-white dark:bg-transparent py-3 shadow-none focus-visible:ring-0",
         className
       )}
       {...props}
