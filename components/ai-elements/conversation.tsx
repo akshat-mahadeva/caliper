@@ -28,7 +28,7 @@ export const ConversationContent = ({
   ...props
 }: ConversationContentProps) => (
   <StickToBottom.Content
-    className={cn("flex flex-col gap-8 p-4", className)}
+    className={cn("flex flex-1 flex-col gap-8 p-4", className)}
     {...props}
   />
 );
@@ -49,7 +49,7 @@ export const ConversationEmptyState = ({
 }: ConversationEmptyStateProps) => (
   <div
     className={cn(
-      "flex size-full flex-col items-center justify-center gap-3 p-8 text-center",
+      "flex size-full flex-col items-center w-full gap-3 text-center",
       className
     )}
     {...props}
@@ -58,7 +58,7 @@ export const ConversationEmptyState = ({
       <>
         {icon && <div className="text-muted-foreground">{icon}</div>}
         <div className="space-y-1">
-          <h3 className="font-medium text-sm">{title}</h3>
+          <h3 className="font-semibold text-xl ">{title}</h3>
           {description && (
             <p className="text-muted-foreground text-sm">{description}</p>
           )}

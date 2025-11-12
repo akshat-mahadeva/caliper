@@ -5,12 +5,16 @@ export interface GoogleCalendarEventTime {
 
 export interface GoogleCalendarEvent {
   id?: string;
+  htmlLink?: string; // ✅ Add this field
+  status?: string;
   summary: string;
   description?: string;
   location?: string;
   start: GoogleCalendarEventTime;
   end: GoogleCalendarEventTime;
   attendees?: { email: string }[];
+  organizer?: { email: string; displayName?: string };
+  creator?: { email: string; displayName?: string };
 }
 
 export interface UpdateEventParams {

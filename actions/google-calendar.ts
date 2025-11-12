@@ -40,25 +40,40 @@ export async function getEventById({
   return res.json();
 }
 
-export async function createEvent(data: CreateEventParams) {
-  const accessToken = await getAccessToken();
-  const res = await fetch(`${GOOGLE_CALENDAR_API}/calendars/primary/events`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      summary: data.summary,
-      description: data.description,
-      start: { dateTime: data.start },
-      end: { dateTime: data.end },
-      attendees: data.attendees?.map((email) => ({ email })),
-    }),
-  });
+export async function createEvent(
+  data: CreateEventParams
+): Promise<{ success: boolean; event?: GoogleCalendarEvent; error?: string }> {
+  try {
+    const accessToken = await getAccessToken();
+    const res = await fetch(`${GOOGLE_CALENDAR_API}/calendars/primary/events`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        summary: data.summary,
+        description: data.description,
+        start: { dateTime: data.start },
+        end: { dateTime: data.end },
+        attendees: data.attendees?.map((email) => ({ email })),
+      }),
+    });
 
-  if (!res.ok) throw new Error("Failed to create event");
-  return res.json();
+    if (!res.ok) {
+      const errorText = await res.text();
+      return { success: false, error: `Failed to create event: ${errorText}` };
+    }
+
+    const event = await res.json();
+    return { success: true, event };
+  } catch (error) {
+    console.error("createEvent error:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
 }
 
 export async function updateEvent({

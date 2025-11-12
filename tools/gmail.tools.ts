@@ -22,7 +22,7 @@ export const gmailTools = {
       htmlBody: z.string().optional(),
       textBody: z.string().optional(),
     }),
-    needsApproval: false,
+    needsApproval: true,
     async execute(params: SendEmailParams) {
       return await sendEmail(params);
     },

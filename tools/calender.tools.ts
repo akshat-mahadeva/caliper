@@ -37,7 +37,8 @@ export const calendarTools = {
   }),
 
   createEvent: tool({
-    description: "Create a new calendar event in the primary calendar.",
+    description:
+      "Create a new calendar event in the primary calendar. Provide start and end as ISO 8601 strings (e.g., '2024-12-20T17:00:00Z' for UTC).",
     inputSchema: z.object({
       summary: z.string(),
       description: z.string().optional(),
@@ -46,7 +47,7 @@ export const calendarTools = {
       attendees: z.array(z.string()).optional(),
       sendCustomEmail: z.boolean().optional(),
     }),
-    needsApproval: false,
+    needsApproval: true,
     async execute(params: CreateEventParams) {
       return await createEvent(params as CreateEventParams);
     },

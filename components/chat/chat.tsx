@@ -5,7 +5,6 @@ import {
   PromptInputTextarea,
   PromptInputSubmit,
 } from "@/components/ai-elements/prompt-input";
-import { MessageSquareIcon } from "lucide-react";
 import { productivityAgent } from "@/agent";
 import {
   DefaultChatTransport,
@@ -31,15 +30,23 @@ import DisplayEventToolInterface, {
   DisplayEventTool,
 } from "./tools/DisplayEventToolInterface";
 import { LoaderOne } from "../ui/loader";
+import SendEmailToolInterface, {
+  DisplaySendEmailTool,
+} from "./tools/SendEmailToolInterface";
+import AddEventToolInterface, {
+  DisplayCreateEventTool,
+} from "./tools/AddEventToolInterface";
 
 export type AgentUIMessage = InferAgentUIMessage<typeof productivityAgent>;
 
 const Chat = () => {
   const [input, setInput] = useState("");
-  const { messages, sendMessage, status } = useChat<AgentUIMessage>({
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
-    transport: new DefaultChatTransport({ api: "/api/agent" }),
-  });
+  const { messages, sendMessage, status, addToolApprovalResponse } =
+    useChat<AgentUIMessage>({
+      sendAutomaticallyWhen:
+        lastAssistantMessageIsCompleteWithApprovalResponses,
+      transport: new DefaultChatTransport({ api: "/api/agent" }),
+    });
 
   const handleSubmit = () => {
     if (input.trim()) {
@@ -50,13 +57,13 @@ const Chat = () => {
   return (
     <div className="flex-1 max-w-[30%] w-full border-l p-5 flex flex-col">
       <div className="flex-1 flex flex-col overflow-hidden mb-4">
-        <Conversation className="flex-1 w-full">
-          <ConversationContent>
+        <Conversation className="flex-1 w-full flex flex-col">
+          <ConversationContent className="flex-1 w-full flex flex-col ">
             {messages.length === 0 ? (
               <ConversationEmptyState
-                icon={<MessageSquareIcon className="size-12" />}
-                title="Start a conversation"
+                title="Hi There!"
                 description="Type a message below to begin chatting"
+                className=" my-auto"
               />
             ) : (
               messages.map((message) => (
@@ -76,6 +83,23 @@ const Chat = () => {
                           return (
                             <DisplayEventToolInterface
                               part={part as unknown as DisplayEventTool}
+                              key={i}
+                            />
+                          );
+
+                        case "tool-sendEmail":
+                          return (
+                            <SendEmailToolInterface
+                              part={part as unknown as DisplaySendEmailTool}
+                              addToolApprovalResponse={addToolApprovalResponse}
+                              key={i}
+                            />
+                          );
+                        case "tool-createEvent":
+                          return (
+                            <AddEventToolInterface
+                              part={part as unknown as DisplayCreateEventTool}
+                              addToolApprovalResponse={addToolApprovalResponse}
                               key={i}
                             />
                           );
@@ -102,18 +126,18 @@ const Chat = () => {
 
       <PromptInput
         onSubmit={handleSubmit}
-        className="mt-4 w-full max-w-2xl mx-auto relative"
+        className=" w-full  max-w-2xl mx-auto relative"
       >
         <PromptInputTextarea
           value={input}
           placeholder="Say something..."
           onChange={(e) => setInput(e.currentTarget.value)}
-          className="pr-12"
+          className="pr-12 h-24 rounded-2xl"
         />
         <PromptInputSubmit
           status={status === "streaming" ? "streaming" : "ready"}
           disabled={!input.trim()}
-          className="absolute bottom-1 right-1"
+          className="absolute bottom-2 right-2"
         />
       </PromptInput>
     </div>
