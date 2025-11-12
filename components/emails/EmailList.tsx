@@ -68,7 +68,7 @@ export default function EmailList({
     );
 
   return (
-    <CardContent className="divide-y divide-border">
+    <CardContent className="divide-y px-0 divide-border ">
       {emails.map((email) => {
         const subject =
           email.payload?.headers?.find((h) => h.name === "Subject")?.value ??
@@ -80,7 +80,7 @@ export default function EmailList({
         return (
           <div
             key={email.id}
-            className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+            className="flex items-center justify-between p-4   hover:bg-muted/30 transition-colors"
           >
             <div>
               <div className="font-medium text-sm">{subject}</div>
@@ -89,13 +89,13 @@ export default function EmailList({
 
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => {
                 setReplyTo(from);
                 setReplyOpen(true);
               }}
             >
-              <Reply className="w-4 h-4 mr-1" /> Reply
+              <Reply className="w-4 h-4" />
             </Button>
           </div>
         );

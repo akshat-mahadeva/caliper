@@ -40,7 +40,7 @@ export default function EventList({
   }
 
   return (
-    <CardContent className="divide-y divide-border">
+    <CardContent className="divide-y px-0 divide-border">
       {events.map((e) => {
         const startTime = e.start?.dateTime ?? e.start?.date;
         const formattedStart = startTime
