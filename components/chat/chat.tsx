@@ -36,6 +36,21 @@ import SendEmailToolInterface, {
 import AddEventToolInterface, {
   DisplayCreateEventTool,
 } from "./tools/AddEventToolInterface";
+import DisplaySingleEventInterface, {
+  DisplaySingleEventTool,
+} from "./tools/DisplaySingleEventInterface";
+import DisplayUpdatedEventInterface, {
+  DisplayUpdatedEventTool,
+} from "./tools/DisplayUpdatedEventInterface";
+import DisplayFreeBusyInterface, {
+  DisplayFreeBusyTool,
+} from "./tools/DisplayFreeBusyInterface";
+import DisplaySingleEmailInterface, {
+  DisplaySingleEmailTool,
+} from "./tools/DisplaySingleEmailInterface";
+import DisplayLabelsInterface, {
+  DisplayLabelsTool,
+} from "./tools/DisplayLabelsInterface";
 
 export type AgentUIMessage = InferAgentUIMessage<typeof productivityAgent>;
 
@@ -116,6 +131,46 @@ const Chat = () => {
                             <AddEventToolInterface
                               part={part as unknown as DisplayCreateEventTool}
                               addToolApprovalResponse={addToolApprovalResponse}
+                              key={i}
+                            />
+                          );
+
+                        case "tool-getEventById":
+                          return (
+                            <DisplaySingleEventInterface
+                              part={part as unknown as DisplaySingleEventTool}
+                              key={i}
+                            />
+                          );
+
+                        case "tool-updateEvent":
+                          return (
+                            <DisplayUpdatedEventInterface
+                              part={part as unknown as DisplayUpdatedEventTool}
+                              key={i}
+                            />
+                          );
+
+                        case "tool-freeBusy":
+                          return (
+                            <DisplayFreeBusyInterface
+                              part={part as unknown as DisplayFreeBusyTool}
+                              key={i}
+                            />
+                          );
+
+                        case "tool-getEmailById":
+                          return (
+                            <DisplaySingleEmailInterface
+                              part={part as unknown as DisplaySingleEmailTool}
+                              key={i}
+                            />
+                          );
+
+                        case "tool-getLabels":
+                          return (
+                            <DisplayLabelsInterface
+                              part={part as unknown as DisplayLabelsTool}
                               key={i}
                             />
                           );

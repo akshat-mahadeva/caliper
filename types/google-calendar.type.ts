@@ -1,5 +1,6 @@
 export interface GoogleCalendarEventTime {
-  dateTime: string; // ISO string
+  dateTime?: string; // ISO string for timed events
+  date?: string; // YYYY-MM-DD for all-day events
   timeZone?: string;
 }
 
