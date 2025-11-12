@@ -5,7 +5,7 @@ import {
   SidebarGroup,
   SidebarHeader,
 } from "@/components/ui/sidebar";
-import UserDialog from "../UserDialog";
+import UserDialog from "../user/UserDialog";
 
 export default function AppSidebar() {
   return (

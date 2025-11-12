@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useEvents } from "@/hooks/use-calendar";
-import CreateEvent from "@/components/CreateEvent";
+import CreateEvent from "@/components/events/CreateEvent";
 import {
   Card,
   CardHeader,
@@ -13,6 +13,7 @@ import {
 import { CalendarDays, Users } from "lucide-react";
 import EventActions from "@/components/events/EventActions";
 import Chat from "../chat/chat";
+import Image from "next/image";
 
 export default function EventsPage() {
   const { data: events = [], isLoading, error } = useEvents();
@@ -60,8 +61,14 @@ export default function EventsPage() {
                 return (
                   <div
                     key={e.id}
-                    className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                    className="flex items-center p-4 hover:bg-muted/30 transition-colors"
                   >
+                    <Image
+                      src={"/logos/google-calendar.svg"}
+                      height={48}
+                      width={48}
+                      alt="Google Calendar Logo"
+                    />
                     <div>
                       <div className="font-medium text-sm">
                         {e.summary || "(no title)"}
@@ -71,7 +78,7 @@ export default function EventsPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-4 ml-auto mr-0">
                       {e.attendees?.length ? (
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Users className="w-3 h-3" />

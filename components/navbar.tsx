@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import UserDialog from "./UserDialog";
+import UserDialog from "./user/UserDialog";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/hooks/use-user";
 import { SidebarTrigger } from "./ui/sidebar";

@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar24 } from "@/components/Calendar24";
+import { Calendar24 } from "@/components/events/Calendar24";
 import { useCreateEvent } from "@/hooks/use-calendar";
 import { useUser } from "@/hooks/use-user";
 

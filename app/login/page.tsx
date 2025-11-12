@@ -2,12 +2,12 @@
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
@@ -24,13 +24,19 @@ export default function LoginPage() {
             Connect your google account to continue.
           </CardDescription>
         </CardHeader>
-        <CardContent></CardContent>
         <CardFooter className="flex-col gap-2">
           <Button
             variant="outline"
             className="w-full"
             onClick={handleGoogleLogin}
           >
+            <Image
+              src={"/logos/google-icon.svg"}
+              height={20}
+              width={20}
+              alt="Google Logo"
+              className="mr-2"
+            />
             Continue with Google
           </Button>
         </CardFooter>
