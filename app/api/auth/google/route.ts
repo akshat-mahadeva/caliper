@@ -1,16 +1,20 @@
 // app/api/auth/google/route.ts
 import { NextResponse } from "next/server";
+import { GOOGLE_SCOPES } from "@/lib/google";
 
 export async function GET() {
   const client_id = process.env.GOOGLE_CLIENT_ID!;
   const redirect_uri = `${process.env.NEXT_PUBLIC_BASE_URL}/api/auth/callback`;
-  const scope = [
-    "https://www.googleapis.com/auth/calendar",
-    "https://www.googleapis.com/auth/userinfo.email",
-    "https://www.googleapis.com/auth/userinfo.profile",
-  ].join(" ");
 
-  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${client_id}&redirect_uri=${redirect_uri}&response_type=code&scope=${scope}&access_type=offline&prompt=consent`;
+  const scope = GOOGLE_SCOPES.join(" ");
 
-  return NextResponse.redirect(url);
+  const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  authUrl.searchParams.set("client_id", client_id);
+  authUrl.searchParams.set("redirect_uri", redirect_uri);
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("scope", scope);
+  authUrl.searchParams.set("access_type", "offline");
+  authUrl.searchParams.set("prompt", "consent");
+
+  return NextResponse.redirect(authUrl.toString());
 }

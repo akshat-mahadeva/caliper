@@ -35,7 +35,7 @@ export default function UserDialog({ icon }: { icon?: boolean }) {
         ) : (
           <button
             aria-label="Open profile"
-            className="flex items-center gap-2 rounded px-2 py-1 hover:bg-accent"
+            className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-accent"
           >
             <Image
               src={user.picture || "/default-avatar.png"}

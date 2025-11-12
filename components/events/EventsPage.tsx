@@ -10,7 +10,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import { CalendarDays, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import EventActions from "@/components/events/EventActions";
 import Chat from "../chat/chat";
 import Image from "next/image";
@@ -38,7 +38,12 @@ export default function EventsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base font-medium flex items-center gap-2">
-              <CalendarDays className="w-4 h-4" />
+              <Image
+                src={"/logos/google-calendar.svg"}
+                height={48}
+                width={48}
+                alt="Google Calendar Logo"
+              />
               Upcoming Events
             </CardTitle>
           </CardHeader>
@@ -63,12 +68,6 @@ export default function EventsPage() {
                     key={e.id}
                     className="flex items-center p-4 hover:bg-muted/30 transition-colors"
                   >
-                    <Image
-                      src={"/logos/google-calendar.svg"}
-                      height={48}
-                      width={48}
-                      alt="Google Calendar Logo"
-                    />
                     <div>
                       <div className="font-medium text-sm">
                         {e.summary || "(no title)"}

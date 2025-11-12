@@ -17,7 +17,9 @@ const EventsLayout = async ({ children }: { children: React.ReactNode }) => {
       <AppSidebar />
       <main className=" h-dvh w-full flex flex-col">
         <Navbar />
-        <div className="flex-1 flex flex-col w-full">{children}</div>
+        <div className="flex-1 flex flex-col w-full overflow-hidden">
+          {children}
+        </div>
       </main>
     </SidebarProvider>
   );

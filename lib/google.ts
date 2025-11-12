@@ -12,9 +12,15 @@ export function getGoogleOAuthClient() {
   );
 }
 
+// Combined scopes needed by your app:
+// - Calendar events (create/list)
+// - Gmail read/modify/send
 export const GOOGLE_SCOPES = [
   "openid",
   "email",
   "profile",
   "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.modify",
+  "https://www.googleapis.com/auth/gmail.send",
 ];

@@ -1,7 +1,13 @@
 "use client";
 
-import { Eye, Trash2 } from "lucide-react";
+import { Eye, Trash2, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { useState } from "react";
 import EventModal from "./EventModel";
 import DeleteAlert from "./DeleteAlert";
@@ -16,22 +22,26 @@ export default function EventActions({ eventId }: Props) {
 
   return (
     <div className="flex items-center gap-2">
-      <Button
-        size="icon"
-        variant="ghost"
-        onClick={() => setOpenModal(true)}
-        title="View / Edit"
-      >
-        <Eye className="w-4 h-4" />
-      </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        onClick={() => setOpenAlert(true)}
-        title="Delete"
-      >
-        <Trash2 className="w-4 h-4 text-destructive" />
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="icon" variant="ghost" title="Actions">
+            <MoreHorizontal className="w-4 h-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => setOpenModal(true)}>
+            <Eye className="w-4 h-4 mr-2" />
+            View / Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => setOpenAlert(true)}
+            data-variant="destructive"
+          >
+            <Trash2 className="w-4 h-4 mr-2 text-destructive" />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {/* View/Edit Modal */}
       <EventModal

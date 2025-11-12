@@ -1,0 +1,43 @@
+// hooks/use-gmail.ts (client)
+"use client";
+
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type {
+  GmailMessage,
+  SendEmailParams,
+  SendEmailResponse,
+} from "@/types/google-email.type";
+import { listEmails, getEmailById, sendEmail } from "@/actions/google-email";
+
+export function useEmails(filter?: {
+  q?: string;
+  labelIds?: string[];
+  maxResults?: number;
+}) {
+  return useQuery<GmailMessage[]>({
+    queryKey: ["emails", filter],
+    queryFn: async () => {
+      return await listEmails(filter);
+    },
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+export function useEmailById(messageId?: string) {
+  return useQuery<GmailMessage | null>({
+    queryKey: ["email", messageId],
+    queryFn: async () => {
+      if (!messageId) return null;
+      return await getEmailById(messageId);
+    },
+    enabled: !!messageId,
+  });
+}
+
+export function useSendEmail() {
+  const qc = useQueryClient();
+  return useMutation<SendEmailResponse, Error, SendEmailParams>({
+    mutationFn: (params) => sendEmail(params),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["emails"] }),
+  });
+}
