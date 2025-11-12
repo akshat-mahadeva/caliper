@@ -8,6 +8,8 @@ import type {
   GetEventByIdParams,
   GoogleCalendarListResponse,
   GoogleCalendarEvent,
+  FreeBusyRequest,
+  FreeBusyResponse,
 } from "@/types/google-calendar.type";
 
 const GOOGLE_CALENDAR_API = process.env.GOOGLE_CALENDAR_API;
@@ -93,4 +95,60 @@ export async function deleteEvent({
   );
 
   if (!res.ok) throw new Error("Failed to delete event");
+}
+
+/** listEventsFiltered - allow agent to specify time range + query */
+export async function listEventsFiltered(opts?: {
+  timeMin?: string; // ISO
+  timeMax?: string; // ISO
+  q?: string;
+  singleEvents?: boolean;
+  maxResults?: number;
+}): Promise<GoogleCalendarListResponse> {
+  const accessToken = await getAccessToken();
+  const url = new URL(`${GOOGLE_CALENDAR_API}/calendars/primary/events`);
+  if (opts?.timeMin) url.searchParams.set("timeMin", opts.timeMin);
+  if (opts?.timeMax) url.searchParams.set("timeMax", opts.timeMax);
+  if (opts?.q) url.searchParams.set("q", opts.q);
+  if (opts?.singleEvents !== undefined)
+    url.searchParams.set("singleEvents", String(!!opts.singleEvents));
+  if (opts?.maxResults)
+    url.searchParams.set("maxResults", String(opts.maxResults));
+
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    console.error("listEventsFiltered failed:", res.status, txt);
+    throw new Error("Failed to fetch filtered events");
+  }
+  return res.json();
+}
+
+/** freeBusy: check availability for a set of calendars (attendees)
+ * items: [{ id: 'primary' } | { id: 'attendeeEmail' }]
+ */
+export async function freeBusy(
+  params: FreeBusyRequest
+): Promise<FreeBusyResponse> {
+  const accessToken = await getAccessToken();
+  const res = await fetch(`${GOOGLE_CALENDAR_API}/freeBusy`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(params),
+  });
+
+  if (!res.ok) {
+    const txt = await res.text();
+    console.error("freeBusy failed:", res.status, txt);
+    throw new Error("Failed to run freeBusy");
+  }
+
+  const json = (await res.json()) as FreeBusyResponse;
+  return json;
 }

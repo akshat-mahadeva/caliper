@@ -7,6 +7,7 @@ import type {
   GmailListResponse,
   SendEmailParams,
   SendEmailResponse,
+  GmailLabel,
 } from "@/types/google-email.type";
 
 const GMAIL_API_BASE =
@@ -143,4 +144,65 @@ export async function getEmailById(
     throw new Error("Failed to fetch email by id");
   }
   return res.json();
+}
+
+/** Get Gmail labels for the user */
+export async function getLabels(): Promise<GmailLabel[]> {
+  const token = await getAccessToken();
+  const res = await fetch(`${GMAIL_API_BASE}/labels`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    console.error("getLabels failed:", res.status, txt);
+    throw new Error("Failed to fetch Gmail labels");
+  }
+  const json = await res.json();
+  return json.labels ?? [];
+}
+
+/** Modify labels on a message (add/remove) */
+export async function modifyMessageLabels(params: {
+  messageId: string;
+  addLabelIds?: string[];
+  removeLabelIds?: string[];
+}): Promise<void> {
+  const token = await getAccessToken();
+  const res = await fetch(
+    `${GMAIL_API_BASE}/messages/${params.messageId}/modify`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        addLabelIds: params.addLabelIds ?? [],
+        removeLabelIds: params.removeLabelIds ?? [],
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    const txt = await res.text();
+    console.error("modifyMessageLabels failed:", res.status, txt);
+    throw new Error("Failed to modify message labels");
+  }
+}
+
+/** Mark a message as read (remove UNREAD label) */
+export async function markAsRead(messageId: string): Promise<void> {
+  // Most accounts use "UNREAD" label; remove it.
+  await modifyMessageLabels({ messageId, removeLabelIds: ["UNREAD"] });
+}
+
+/** Convenience search wrapper — returns full metadata for top results */
+export async function searchEmails(params?: {
+  q?: string;
+  labelIds?: string[];
+  maxResults?: number;
+}): Promise<GmailMessage[]> {
+  // re-use listEmails (which already gets metadata headers)
+  return listEmails(params);
 }

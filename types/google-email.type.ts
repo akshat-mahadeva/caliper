@@ -39,3 +39,17 @@ export interface SendEmailResponse {
   threadId: string;
   labelIds: string[];
 }
+
+export interface GmailLabel {
+  id: string;
+  name: string;
+  messageListVisibility?: string;
+  labelListVisibility?: string;
+  type?: string;
+}
+
+export interface ModifyLabelsParams {
+  messageId: string;
+  addLabelIds?: string[];
+  removeLabelIds?: string[];
+}

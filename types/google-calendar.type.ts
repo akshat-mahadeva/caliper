@@ -61,3 +61,49 @@ export interface CalendarListResponse {
   summary: string;
   items: CalendarEvent[];
 }
+
+// In types/google-calendar.type.ts
+
+/** Request body for freeBusy.query */
+export interface FreeBusyRequest {
+  timeMin: string; // RFC 3339 timestamp
+  timeMax: string; // RFC 3339 timestamp
+  timeZone?: string;
+  groupExpansionMax?: number;
+  calendarExpansionMax?: number;
+  items: { id: string }[];
+}
+
+/** Errors structure inside freeBusy response */
+export interface FreeBusyError {
+  domain: string;
+  reason: string;
+}
+
+/** Busy time block */
+export interface BusyBlock {
+  start: string; // RFC 3339 timestamp
+  end: string; // RFC 3339 timestamp
+}
+
+/** Calendar free/busy info in response */
+export interface CalendarFreeBusyInfo {
+  errors?: FreeBusyError[];
+  busy: BusyBlock[];
+}
+
+/** Free/Busy response */
+export interface FreeBusyResponse {
+  kind: "calendar#freeBusy";
+  timeMin: string;
+  timeMax: string;
+  calendars: {
+    [calendarId: string]: CalendarFreeBusyInfo;
+  };
+  groups?: {
+    [groupId: string]: {
+      errors?: FreeBusyError[];
+      calendars: string[];
+    };
+  };
+}
