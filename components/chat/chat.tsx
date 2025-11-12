@@ -197,13 +197,13 @@ const Chat = () => {
 
       <PromptInput
         onSubmit={handleSubmit}
-        className=" w-full  max-w-2xl mx-auto relative"
+        className=" w-full  max-w-2xl mx-auto relative border-none "
       >
         <PromptInputTextarea
           value={input}
           placeholder="Say something..."
           onChange={(e) => setInput(e.currentTarget.value)}
-          className="pr-12 h-24 rounded-2xl"
+          className="pr-12 h-24 rounded-2xl outline-none ring-0"
         />
         <PromptInputSubmit
           status={status === "streaming" ? "streaming" : "ready"}
