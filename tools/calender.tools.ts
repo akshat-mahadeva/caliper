@@ -6,7 +6,7 @@ import {
   createEvent,
   updateEvent,
   deleteEvent,
-  listEventsFiltered,
+  listEventsFilteredDynamic,
   freeBusy,
 } from "@/actions/google-calendar";
 import type {
@@ -85,26 +85,54 @@ export const calendarTools = {
   }),
 
   listEventsFiltered: tool({
-    description:
-      "List events with optional time range, query and limit (top results).",
+    description: `
+      Dynamically filter calendar events using Google Calendar API.
+      You can filter by date range, keyword, attendee email, or extended properties.
+    `,
     inputSchema: z.object({
-      timeMin: z.string().optional(),
-      timeMax: z.string().optional(),
-      q: z.string().optional(),
-      singleEvents: z.boolean().optional(),
-      maxResults: z.number().int().optional(),
+      timeMin: z
+        .string()
+        .optional()
+        .describe("Start of the time range (ISO 8601)."),
+      timeMax: z
+        .string()
+        .optional()
+        .describe("End of the time range (ISO 8601)."),
+      q: z
+        .string()
+        .optional()
+        .describe(
+          "Search query for event title, description, location, or attendee email."
+        ),
+      maxResults: z
+        .number()
+        .optional()
+        .describe("Maximum number of results to return."),
+      singleEvents: z
+        .boolean()
+        .optional()
+        .describe("Expand recurring events into single instances."),
+      orderBy: z
+        .enum(["startTime", "updated"])
+        .optional()
+        .describe("Sort order for events."),
+      showDeleted: z.boolean().optional().describe("Include deleted events."),
+      showHiddenInvitations: z
+        .boolean()
+        .optional()
+        .describe("Include hidden invitations."),
+      privateExtendedProperty: z
+        .string()
+        .optional()
+        .describe("Filter by private extended property."),
+      sharedExtendedProperty: z
+        .string()
+        .optional()
+        .describe("Filter by shared extended property."),
     }),
     needsApproval: false,
-    async execute(params: {
-      timeMin?: string;
-      timeMax?: string;
-      q?: string;
-      singleEvents?: boolean;
-      maxResults?: number;
-    }) {
-      const opts = { ...params };
-      if (!opts.maxResults) opts.maxResults = 8;
-      return await listEventsFiltered(opts);
+    async execute(params) {
+      return await listEventsFilteredDynamic(params);
     },
   }),
 

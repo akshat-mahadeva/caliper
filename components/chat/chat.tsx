@@ -79,7 +79,23 @@ const Chat = () => {
                             />
                           );
 
+                        case "tool-searchEmails":
+                          return (
+                            <DisplayEmailToolInterface
+                              part={part as unknown as DisplayEmailTool}
+                              key={i}
+                            />
+                          );
+
                         case "tool-getEvents":
+                          return (
+                            <DisplayEventToolInterface
+                              part={part as unknown as DisplayEventTool}
+                              key={i}
+                            />
+                          );
+
+                        case "tool-listEventsFiltered":
                           return (
                             <DisplayEventToolInterface
                               part={part as unknown as DisplayEventTool}

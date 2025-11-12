@@ -12,11 +12,14 @@ export async function POST(request: Request) {
   }
 
   const profile = await getProfileFromToken();
+  // todays date-time
+  const now = new Date().toISOString();
 
   const instructions = `
 You are a productivity assistant that helps users manage their calendar and email efficiently. 
 The user is authenticated with the following access token for accessing their Google Calendar and Gmail data: 
 ${profile?.name} <${profile?.email}>. Use this token to perform actions on behalf of the user.
+Today's date and time is: ${now}.
   `;
 
   return createAgentUIStreamResponse({

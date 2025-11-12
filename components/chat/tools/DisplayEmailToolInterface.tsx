@@ -19,9 +19,18 @@ type DisplayEmailToolInputType = {
   maxResults?: number;
 };
 
+type DisplaySearchEmailsInputType = {
+  q?: string;
+  maxResults?: number;
+};
+
 export type DisplayEmailTool = ToolUIPart<{
   listEmails: {
     input: DisplayEmailToolInputType;
+    output: GmailMessage[];
+  };
+  searchEmails: {
+    input: DisplaySearchEmailsInputType;
     output: GmailMessage[];
   };
 }>;

@@ -34,7 +34,7 @@ export default function EventList({
   if (!events || events.length === 0) {
     return (
       <CardContent className="p-6 text-center text-sm text-muted-foreground">
-        No upcoming events — try creating one!
+        No events found.
       </CardContent>
     );
   }

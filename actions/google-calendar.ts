@@ -112,23 +112,45 @@ export async function deleteEvent({
   if (!res.ok) throw new Error("Failed to delete event");
 }
 
-/** listEventsFiltered - allow agent to specify time range + query */
-export async function listEventsFiltered(opts?: {
+export async function listEventsFilteredDynamic(params?: {
   timeMin?: string; // ISO
   timeMax?: string; // ISO
   q?: string;
   singleEvents?: boolean;
   maxResults?: number;
+  orderBy?: "startTime" | "updated";
+  showDeleted?: boolean;
+  showHiddenInvitations?: boolean;
+  privateExtendedProperty?: string;
+  sharedExtendedProperty?: string;
 }): Promise<GoogleCalendarListResponse> {
   const accessToken = await getAccessToken();
   const url = new URL(`${GOOGLE_CALENDAR_API}/calendars/primary/events`);
-  if (opts?.timeMin) url.searchParams.set("timeMin", opts.timeMin);
-  if (opts?.timeMax) url.searchParams.set("timeMax", opts.timeMax);
-  if (opts?.q) url.searchParams.set("q", opts.q);
-  if (opts?.singleEvents !== undefined)
-    url.searchParams.set("singleEvents", String(!!opts.singleEvents));
-  if (opts?.maxResults)
-    url.searchParams.set("maxResults", String(opts.maxResults));
+  if (params?.timeMin) url.searchParams.set("timeMin", params.timeMin);
+  if (params?.timeMax) url.searchParams.set("timeMax", params.timeMax);
+  if (params?.q) url.searchParams.set("q", params.q);
+  if (params?.singleEvents !== undefined)
+    url.searchParams.set("singleEvents", String(!!params.singleEvents));
+  if (params?.maxResults)
+    url.searchParams.set("maxResults", String(params.maxResults));
+  if (params?.orderBy) url.searchParams.set("orderBy", params.orderBy);
+  if (params?.showDeleted !== undefined)
+    url.searchParams.set("showDeleted", String(params.showDeleted));
+  if (params?.showHiddenInvitations !== undefined)
+    url.searchParams.set(
+      "showHiddenInvitations",
+      String(params.showHiddenInvitations)
+    );
+  if (params?.privateExtendedProperty)
+    url.searchParams.set(
+      "privateExtendedProperty",
+      params.privateExtendedProperty
+    );
+  if (params?.sharedExtendedProperty)
+    url.searchParams.set(
+      "sharedExtendedProperty",
+      params.sharedExtendedProperty
+    );
 
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -136,12 +158,11 @@ export async function listEventsFiltered(opts?: {
   });
   if (!res.ok) {
     const txt = await res.text();
-    console.error("listEventsFiltered failed:", res.status, txt);
+    console.error("listEventsFilteredDynamic failed:", res.status, txt);
     throw new Error("Failed to fetch filtered events");
   }
   return res.json();
 }
-
 /** freeBusy: check availability for a set of calendars (attendees)
  * items: [{ id: 'primary' } | { id: 'attendeeEmail' }]
  */
