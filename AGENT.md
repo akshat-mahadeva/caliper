@@ -1,10 +1,10 @@
 # AI Agent Configuration
 
-This document details the AI agent implementation for the productivity assistant, including tool definitions, approval flows, and UI component mappings.
+This document details the AI agent implementation for the Cal productivity assistant, including tool definitions, approval flows, pagination support, and deep linking integration.
 
 ## Agent Overview
 
-The application uses a ToolLoopAgent powered by AI SDK v6 and Groq API to provide conversational AI capabilities for managing Google Calendar and Gmail through natural language commands.
+The application uses a ToolLoopAgent powered by AI SDK v6 and Groq API to provide conversational AI capabilities for managing Google Calendar and Gmail through natural language commands. The agent distinguishes between different types of event queries and handles pagination for large datasets.
 
 ## Agent Configuration (`agent/index.ts`)
 
@@ -19,10 +19,13 @@ export const agent = new ToolLoopAgent({
     Always request user approval before performing sensitive actions like sending emails or creating calendar events.
     When creating events, ensure you have all required information: title, date/time, duration.
     For emails, always confirm recipient, subject, and content before sending.
+    Distinguish between "upcoming events" (future events) and "recent events" or "last events" (past events).
     Provide clear, structured responses and use the appropriate tools for each request.
   `,
   tools: [...calendarTools, ...gmailTools],
   model: "groq/llama3-8b-8192",
+  temperature: 0.7,
+  maxTokens: 1000,
 });
 ```
 
@@ -30,173 +33,204 @@ export const agent = new ToolLoopAgent({
 
 ### Calendar Tools (`tools/calender.tools.ts`)
 
-#### `getEvents`
+#### `getUpcomingEvents`
 
-- **Purpose**: Retrieve user's calendar events
+- **Purpose**: Retrieve only upcoming calendar events (future events)
 - **Parameters**: None
-- **Returns**: List of upcoming events
+- **Returns**: Array of upcoming events with deep links
 - **UI Component**: `DisplayEventToolInterface`
 - **Approval Required**: No
 
 ```typescript
-{
-  name: 'getEvents',
-  description: 'Get upcoming calendar events',
-  parameters: {},
-  handler: async () => {
-    const events = await getEvents()
-    return {
-      success: true,
-      events: events.map(event => ({
-        id: event.id,
-        title: event.summary,
-        start: event.start.dateTime || event.start.date,
-        end: event.end.dateTime || event.end.date,
-        description: event.description
-      }))
-    }
-  }
-}
+export const getUpcomingEventsTool: Tool = {
+  name: "getUpcomingEvents",
+  description: "Get upcoming calendar events (future events only)",
+  parameters: {
+    type: "object",
+    properties: {},
+  },
+  execute: async () => {
+    const events = await getEvents(true); // upcomingOnly = true
+    return events.map((event) => ({
+      id: event.id,
+      summary: event.summary,
+      start: event.start,
+      end: event.end,
+      htmlLink: event.htmlLink, // Deep linking support
+      status: "upcoming",
+    }));
+  },
+};
+```
+
+#### `getAllEvents`
+
+- **Purpose**: Retrieve recent calendar events (past events, limited to last 10)
+- **Parameters**: None
+- **Returns**: Array of recent events with deep links
+- **UI Component**: `DisplayEventToolInterface`
+- **Approval Required**: No
+
+```typescript
+export const getAllEventsTool: Tool = {
+  name: "getAllEvents",
+  description: "Get recent calendar events (last 10 events including past)",
+  parameters: {
+    type: "object",
+    properties: {},
+  },
+  execute: async () => {
+    const events = await getEvents(false); // upcomingOnly = false
+    return events.slice(0, 10).map((event) => ({
+      id: event.id,
+      summary: event.summary,
+      start: event.start,
+      end: event.end,
+      htmlLink: event.htmlLink,
+      status:
+        new Date(event.start.dateTime || event.start.date) > new Date()
+          ? "upcoming"
+          : "past",
+    }));
+  },
+};
 ```
 
 #### `createEvent`
 
-- **Purpose**: Create a new calendar event
+- **Purpose**: Create a new calendar event with approval flow
 - **Parameters**:
   - `title`: Event title (required)
   - `description`: Event description (optional)
-  - `startDateTime`: Start date and time (required)
-  - `endDateTime`: End date and time (required)
-  - `attendees`: Email addresses of attendees (optional)
-- **Returns**: Created event details
+  - `startDateTime`: Start date and time in ISO format (required)
+  - `endDateTime`: End date and time in ISO format (required)
+  - `attendees`: Array of attendee email addresses (optional)
+- **Returns**: Created event details with deep link
 - **UI Component**: `AddEventToolInterface`
 - **Approval Required**: Yes
 
 ```typescript
-{
-  name: 'createEvent',
-  description: 'Create a new calendar event (requires approval)',
+export const createEventTool: Tool = {
+  name: "createEvent",
+  description: "Create a new calendar event (requires approval)",
   parameters: {
-    type: 'object',
+    type: "object",
     properties: {
-      title: { type: 'string', description: 'Event title' },
-      description: { type: 'string', description: 'Event description' },
-      startDateTime: { type: 'string', description: 'Start date/time in ISO format' },
-      endDateTime: { type: 'string', description: 'End date/time in ISO format' },
-      attendees: { type: 'array', items: { type: 'string' }, description: 'Attendee email addresses' }
+      title: { type: "string", description: "Event title" },
+      description: { type: "string", description: "Event description" },
+      startDateTime: {
+        type: "string",
+        description: "Start date/time in ISO format",
+      },
+      endDateTime: {
+        type: "string",
+        description: "End date/time in ISO format",
+      },
+      attendees: {
+        type: "array",
+        items: { type: "string" },
+        description: "Attendee email addresses",
+      },
     },
-    required: ['title', 'startDateTime', 'endDateTime']
+    required: ["title", "startDateTime", "endDateTime"],
   },
-  handler: async (params) => {
-    // Request approval first
-    const approval = await requestApproval({
-      type: 'createEvent',
-      data: params
-    })
+  requiresApproval: true,
+  execute: async ({
+    title,
+    description,
+    startDateTime,
+    endDateTime,
+    attendees,
+  }) => {
+    const result = await createEvent({
+      summary: title,
+      description,
+      start: { dateTime: startDateTime },
+      end: { dateTime: endDateTime },
+      attendees: attendees?.map((email) => ({ email })),
+    });
 
-    if (!approval.approved) {
-      return { success: false, message: 'Event creation cancelled by user' }
-    }
-
-    const result = await createEvent(params)
-    return result
-  }
-}
+    return {
+      success: true,
+      event: {
+        id: result.id,
+        summary: result.summary,
+        htmlLink: result.htmlLink,
+        start: result.start,
+        end: result.end,
+      },
+    };
+  },
+};
 ```
-
-#### `updateEvent`
-
-- **Purpose**: Update an existing calendar event
-- **Parameters**:
-  - `eventId`: Event ID (required)
-  - `updates`: Object with fields to update
-- **Returns**: Updated event details
-- **UI Component**: `UpdateEventToolInterface`
-- **Approval Required**: No
 
 #### `deleteEvent`
 
-- **Purpose**: Delete a calendar event
+- **Purpose**: Delete a calendar event with approval flow
 - **Parameters**:
   - `eventId`: Event ID (required)
 - **Returns**: Deletion confirmation
 - **UI Component**: `DeleteEventToolInterface`
 - **Approval Required**: Yes
 
+```typescript
+export const deleteEventTool: Tool = {
+  name: "deleteEvent",
+  description: "Delete a calendar event (requires approval)",
+  parameters: {
+    type: "object",
+    properties: {
+      eventId: { type: "string", description: "Event ID to delete" },
+    },
+    required: ["eventId"],
+  },
+  requiresApproval: true,
+  execute: async ({ eventId }) => {
+    await deleteEvent(eventId);
+    return { success: true, message: "Event deleted successfully" };
+  },
+};
+```
+
 ### Gmail Tools (`tools/gmail.tools.ts`)
 
 #### `listEmails`
 
-- **Purpose**: List recent emails
-- **Parameters**: None
-- **Returns**: List of recent emails with metadata
+- **Purpose**: List recent emails with pagination support
+- **Parameters**:
+  - `page`: Page number for pagination (optional, defaults to 1)
+- **Returns**: Array of email objects (max 10 per page)
 - **UI Component**: `DisplayEmailToolInterface`
 - **Approval Required**: No
 
 ```typescript
-{
-  name: 'listEmails',
-  description: 'List recent emails',
-  parameters: {},
-  handler: async () => {
-    const emails = await listEmails()
-    return {
-      success: true,
-      emails: emails.map(email => ({
-        id: email.id,
-        subject: email.payload.headers.find(h => h.name === 'Subject')?.value,
-        from: email.payload.headers.find(h => h.name === 'From')?.value,
-        date: email.payload.headers.find(h => h.name === 'Date')?.value,
-        snippet: email.snippet
-      }))
-    }
-  }
-}
-```
-
-#### `sendEmail`
-
-- **Purpose**: Send a new email
-- **Parameters**:
-  - `to`: Recipient email addresses (required)
-  - `subject`: Email subject (required)
-  - `body`: Email body (required)
-  - `cc`: CC recipients (optional)
-  - `bcc`: BCC recipients (optional)
-- **Returns**: Send confirmation
-- **UI Component**: `SendEmailToolInterface`
-- **Approval Required**: Yes
-
-```typescript
-{
-  name: 'sendEmail',
-  description: 'Send an email (requires approval)',
+export const listEmailsTool: Tool = {
+  name: "listEmails",
+  description: "List recent emails from inbox with pagination",
   parameters: {
-    type: 'object',
+    type: "object",
     properties: {
-      to: { type: 'array', items: { type: 'string' }, description: 'Recipient email addresses' },
-      subject: { type: 'string', description: 'Email subject' },
-      body: { type: 'string', description: 'Email body content' },
-      cc: { type: 'array', items: { type: 'string' }, description: 'CC recipients' },
-      bcc: { type: 'array', items: { type: 'string' }, description: 'BCC recipients' }
+      page: {
+        type: "number",
+        description: "Page number (10 emails per page)",
+        default: 1,
+      },
     },
-    required: ['to', 'subject', 'body']
   },
-  handler: async (params) => {
-    // Request approval
-    const approval = await requestApproval({
-      type: 'sendEmail',
-      data: params
-    })
+  execute: async ({ page = 1 }) => {
+    const pageToken = page > 1 ? getPageToken(page) : undefined;
+    const result = await listEmails(pageToken);
 
-    if (!approval.approved) {
-      return { success: false, message: 'Email sending cancelled by user' }
-    }
-
-    const result = await sendEmail(params)
-    return result
-  }
-}
+    return result.emails.map((email) => ({
+      id: email.id,
+      subject: email.subject,
+      from: email.from,
+      date: email.date,
+      snippet: email.snippet,
+      webLink: `https://mail.google.com/mail/u/0/#inbox/${email.id}`, // Deep linking
+    }));
+  },
+};
 ```
 
 #### `searchEmails`
@@ -204,134 +238,365 @@ export const agent = new ToolLoopAgent({
 - **Purpose**: Search emails using Gmail query syntax
 - **Parameters**:
   - `query`: Search query string (required)
-- **Returns**: Matching emails
+  - `page`: Page number for pagination (optional)
+- **Returns**: Array of matching emails
 - **UI Component**: `SearchEmailToolInterface`
 - **Approval Required**: No
 
-#### `getEmailDetails`
+```typescript
+export const searchEmailsTool: Tool = {
+  name: "searchEmails",
+  description: "Search emails using Gmail query syntax",
+  parameters: {
+    type: "object",
+    properties: {
+      query: {
+        type: "string",
+        description: 'Gmail search query (e.g., "from:john subject:meeting")',
+      },
+      page: { type: "number", description: "Page number", default: 1 },
+    },
+    required: ["query"],
+  },
+  execute: async ({ query, page = 1 }) => {
+    const pageToken = page > 1 ? getPageToken(page) : undefined;
+    const result = await searchEmails(query, pageToken);
 
-- **Purpose**: Get full content of a specific email
+    return result.emails.map((email) => ({
+      id: email.id,
+      subject: email.subject,
+      from: email.from,
+      date: email.date,
+      snippet: email.snippet,
+      webLink: `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(
+        query
+      )}/${email.id}`,
+    }));
+  },
+};
+```
+
+#### `sendEmail`
+
+- **Purpose**: Send a new email with approval flow
 - **Parameters**:
-  - `emailId`: Email ID (required)
-- **Returns**: Complete email with full body
-- **UI Component**: `EmailDetailsToolInterface`
-- **Approval Required**: No
+  - `to`: Recipient email addresses (required, array)
+  - `subject`: Email subject (required)
+  - `body`: Email body in plain text (required)
+- **Returns**: Send confirmation with message ID
+- **UI Component**: `SendEmailToolInterface`
+- **Approval Required**: Yes
+
+```typescript
+export const sendEmailTool: Tool = {
+  name: "sendEmail",
+  description: "Send an email (requires approval)",
+  parameters: {
+    type: "object",
+    properties: {
+      to: {
+        type: "array",
+        items: { type: "string" },
+        description: "Recipient email addresses",
+      },
+      subject: { type: "string", description: "Email subject" },
+      body: { type: "string", description: "Email body content" },
+    },
+    required: ["to", "subject", "body"],
+  },
+  requiresApproval: true,
+  execute: async ({ to, subject, body }) => {
+    const result = await sendEmail({ to, subject, body });
+    return {
+      success: true,
+      messageId: result.id,
+      message: "Email sent successfully",
+    };
+  },
+};
+```
 
 ## Approval System
 
-Sensitive operations require user approval before execution:
+### Approval Flow Architecture
 
-### Approval Flow
-
-1. Agent requests approval with operation details
-2. UI displays approval dialog with action preview
-3. User confirms or cancels the action
-4. Agent proceeds based on user decision
+```
+User Request → Agent Intent Detection → Tool Selection → Approval Check
+       ↓                                                    ↓
+   Approval Dialog ←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←← User Decision
+       ↓                                                    ↓
+   Tool Execution ←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←← Result Display
+```
 
 ### Approval Types
 
-- `createEvent`: Calendar event creation
-- `sendEmail`: Email sending
-- `deleteEvent`: Event deletion
+- `createEvent`: Calendar event creation with attendee notifications
+- `sendEmail`: Email sending with content preview
+- `deleteEvent`: Event deletion with confirmation
+
+### Approval UI Components
+
+```typescript
+// components/ai-elements/approval-dialog.tsx
+interface ApprovalDialogProps {
+  toolCall: ToolCall;
+  onApprove: () => void;
+  onReject: () => void;
+}
+
+export function ApprovalDialog({
+  toolCall,
+  onApprove,
+  onReject,
+}: ApprovalDialogProps) {
+  const getApprovalContent = () => {
+    switch (toolCall.name) {
+      case "createEvent":
+        return <EventApprovalPreview event={toolCall.parameters} />;
+      case "sendEmail":
+        return <EmailApprovalPreview email={toolCall.parameters} />;
+      case "deleteEvent":
+        return <DeleteApprovalPreview eventId={toolCall.parameters.eventId} />;
+    }
+  };
+
+  return (
+    <Dialog>
+      <DialogHeader>
+        <DialogTitle>Confirm Action</DialogTitle>
+        <DialogDescription>
+          Please review and confirm this action.
+        </DialogDescription>
+      </DialogHeader>
+      {getApprovalContent()}
+      <DialogFooter>
+        <Button variant="outline" onClick={onReject}>
+          Cancel
+        </Button>
+        <Button onClick={onApprove}>Confirm</Button>
+      </DialogFooter>
+    </Dialog>
+  );
+}
+```
+
+## Pagination Implementation
+
+### Email Pagination
+
+- **Page Size**: 10 emails per page
+- **Token Management**: Uses Gmail API page tokens for efficient pagination
+- **State Management**: Page tokens stored in memory with LRU cache
+
+```typescript
+// lib/pagination.ts
+const pageTokenCache = new Map<string, string>();
+
+export function getPageToken(page: number): string | undefined {
+  return pageTokenCache.get(`page-${page}`);
+}
+
+export function setPageToken(page: number, token: string): void {
+  pageTokenCache.set(`page-${page + 1}`, token);
+}
+```
+
+### Calendar Pagination
+
+- **Default Limit**: 10 events per request
+- **Time-based Filtering**: Upcoming vs. all events
+- **Sorting**: Events ordered by start time
+
+## Deep Linking Integration
+
+### Google Calendar Links
+
+```typescript
+interface CalendarEvent {
+  id: string;
+  summary: string;
+  start: EventDateTime;
+  end: EventDateTime;
+  htmlLink: string; // Direct link to Google Calendar event
+}
+```
+
+### Gmail Links
+
+```typescript
+interface Email {
+  id: string;
+  subject: string;
+  from: string;
+  date: string;
+  snippet: string;
+  webLink: string; // Direct link to Gmail message
+}
+```
+
+### Link Generation
+
+- **Calendar Events**: Uses `event.htmlLink` from Google Calendar API
+- **Gmail Messages**: Constructs URLs using `https://mail.google.com/mail/u/0/#inbox/{messageId}`
+- **Search Results**: Includes search query in URL for context
 
 ## UI Component Mappings
 
-Each tool has a corresponding UI component for displaying results and handling interactions:
+### Calendar Components
 
-### Calendar Components (`components/chat/tools/`)
+- `DisplayEventToolInterface`: Renders event lists with deep links
+- `AddEventToolInterface`: Event creation form with date/time pickers
+- `DeleteEventToolInterface`: Deletion confirmation with event preview
 
-- `DisplayEventToolInterface.tsx`: Shows list of calendar events
-- `AddEventToolInterface.tsx`: Form for creating new events
-- `UpdateEventToolInterface.tsx`: Form for updating events
-- `DeleteEventToolInterface.tsx`: Confirmation for event deletion
+### Email Components
 
-### Email Components (`components/chat/tools/`)
+- `DisplayEmailToolInterface`: Email list with pagination controls
+- `SendEmailToolInterface`: Email composition with recipient validation
+- `SearchEmailToolInterface`: Search form with Gmail query syntax help
 
-- `DisplayEmailToolInterface.tsx`: Shows list of emails
-- `SendEmailToolInterface.tsx`: Form for composing emails
-- `SearchEmailToolInterface.tsx`: Search interface for emails
-- `EmailDetailsToolInterface.tsx`: Full email content display
-
-### Component Structure
-
-Each tool interface component follows this pattern:
+### Component Architecture
 
 ```typescript
-interface ToolInterfaceProps {
+interface ToolInterfaceProps<T = any> {
   toolCall: ToolCall;
-  onResult: (result: any) => void;
+  onResult: (result: T) => void;
+  onApproval?: (approved: boolean) => void;
 }
 
-export function ToolInterface({ toolCall, onResult }: ToolInterfaceProps) {
-  // Handle tool execution and UI rendering
-  const handleExecute = async () => {
-    const result = await executeTool(toolCall);
-    onResult(result);
-  };
+export function DisplayEventToolInterface({
+  toolCall,
+  onResult,
+}: ToolInterfaceProps<CalendarEvent[]>) {
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
 
-  return <div className="tool-interface">{/* Tool-specific UI */}</div>;
+  useEffect(() => {
+    if (toolCall.state === "executing") {
+      // Show loading state
+    } else if (toolCall.result) {
+      setEvents(toolCall.result);
+      onResult(toolCall.result);
+    }
+  }, [toolCall, onResult]);
+
+  return (
+    <div className="event-list">
+      {events.map((event) => (
+        <EventCard key={event.id} event={event} />
+      ))}
+    </div>
+  );
 }
 ```
 
-## Error Handling
+## Error Handling & Resilience
 
-The agent includes comprehensive error handling:
-
-- **API Errors**: Graceful handling of Google API failures
-- **Validation Errors**: Input validation with clear error messages
-- **Network Errors**: Retry logic with exponential backoff
-- **User Errors**: Clear feedback for invalid requests
-
-## Response Formatting
-
-Tool responses follow a consistent structure:
+### API Error Handling
 
 ```typescript
-interface ToolResponse {
-  success: boolean;
-  data?: any;
-  error?: string;
-  message?: string;
+export async function executeWithRetry<T>(
+  operation: () => Promise<T>,
+  maxRetries: number = 3
+): Promise<T> {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt === maxRetries) throw error;
+
+      // Exponential backoff
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.pow(2, attempt) * 1000)
+      );
+    }
+  }
 }
 ```
 
-## Agent Instructions
+### User-Friendly Error Messages
 
-The agent follows these behavioral guidelines:
+- **Authentication Errors**: Clear login prompts
+- **Rate Limiting**: Automatic retry with backoff
+- **Network Issues**: Offline detection and retry
+- **Validation Errors**: Specific field-level feedback
 
-1. **Safety First**: Always request approval for sensitive actions
-2. **Clarity**: Provide clear, structured responses
-3. **Completeness**: Gather all required information before acting
-4. **Helpfulness**: Offer suggestions and alternatives when appropriate
-5. **Transparency**: Explain what actions are being taken
+## Performance Optimizations
 
-## Integration with Chat Interface
+### Caching Strategy
 
-The agent integrates with the chat system through:
+- **React Query**: Intelligent caching with stale-while-revalidate
+- **Background Updates**: Automatic refetch for real-time data
+- **Optimistic Updates**: Immediate UI feedback for actions
 
-- **Tool Call Detection**: Automatic detection of user intents
-- **UI Rendering**: Dynamic rendering of appropriate tool interfaces
-- **State Management**: Real-time updates of conversation state
-- **Approval Dialogs**: Modal overlays for user confirmations
+### Lazy Loading
 
-## Performance Optimization
+```typescript
+const DisplayEventToolInterface = lazy(
+  () => import("./DisplayEventToolInterface")
+);
 
-- **Caching**: Query results cached with TanStack Query
-- **Debouncing**: Input debouncing for search operations
-- **Lazy Loading**: Components loaded on demand
-- **Background Processing**: Non-blocking tool executions
+export function ToolInterfaceRenderer({ toolCall }: { toolCall: ToolCall }) {
+  return (
+    <Suspense fallback={<Skeleton />}>
+      <DisplayEventToolInterface toolCall={toolCall} />
+    </Suspense>
+  );
+}
+```
 
-## Testing and Debugging
+## Testing Strategy
 
-- **Tool Validation**: Unit tests for each tool function
-- **UI Testing**: Component tests for tool interfaces
-- **Integration Tests**: End-to-end testing of agent flows
-- **Error Simulation**: Mock error scenarios for robustness
+### Unit Tests
+
+```typescript
+describe("getUpcomingEventsTool", () => {
+  it("should return only future events", async () => {
+    const mockEvents = [
+      { start: { dateTime: "2024-01-01T10:00:00Z" } }, // Past
+      { start: { dateTime: "2024-12-01T10:00:00Z" } }, // Future
+    ];
+
+    // Mock getEvents to return mockEvents
+    const result = await getUpcomingEventsTool.execute({});
+
+    expect(result).toHaveLength(1);
+    expect(result[0].status).toBe("upcoming");
+  });
+});
+```
+
+### Integration Tests
+
+- **End-to-End Flows**: Complete user journeys
+- **API Mocking**: Google API responses simulation
+- **Approval Flows**: User interaction simulation
 
 ## Future Enhancements
 
-- **Multi-calendar Support**: Handle multiple Google calendars
-- **Advanced Search**: Natural language email search
-- **Smart Scheduling**: AI-powered meeting suggestions
-- **Bulk Operations**: Handle multiple items at once
-- **Voice Integration**: Voice commands for hands-free operation
+- **Advanced Natural Language**: Better intent recognition
+- **Bulk Operations**: Handle multiple emails/events at once
+- **Smart Suggestions**: AI-powered scheduling recommendations
+- **Voice Commands**: Integration with speech recognition
+- **Multi-Account Support**: Handle multiple Google accounts
+- **Offline Mode**: Queue actions for when connection returns
+
+## Troubleshooting
+
+### Common Issues
+
+1. **"Tool execution failed"**: Check API credentials and permissions
+2. **Empty results**: Verify Gmail/Calendar API access
+3. **Approval stuck**: Check for modal overlay issues
+4. **Links not working**: Ensure proper OAuth scopes
+
+### Debug Mode
+
+Enable debug logging:
+
+```typescript
+const DEBUG = process.env.NODE_ENV === "development";
+
+if (DEBUG) {
+  console.log("Tool execution:", toolCall);
+  console.log("API response:", response);
+}
+```

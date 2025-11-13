@@ -22,6 +22,8 @@ export function useEmails(filter?: {
       return await listEmails(filter);
     },
     staleTime: 1000 * 60 * 2,
+    refetchInterval: 1000 * 60 * 2, // 🔁 auto-refetch every 2 minutes
+    refetchOnWindowFocus: true, // refresh when you come back to the tab
   });
 }
 
