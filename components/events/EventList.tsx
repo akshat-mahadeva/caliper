@@ -1,7 +1,7 @@
 import React from "react";
 import { CardContent } from "@/components/ui/card";
 import EventActions from "./EventActions";
-import { Users } from "lucide-react";
+import { Users, ExternalLink } from "lucide-react";
 import type { CalendarEvent } from "@/types/google-calendar.type";
 
 interface EventListProps {
@@ -47,16 +47,29 @@ export default function EventList({
           ? new Date(startTime).toLocaleString()
           : "All day";
 
+        // Prefer htmlLink from Google API, fallback to constructed URL
+        const calendarUrl =
+          e.htmlLink ||
+          (e.id
+            ? `https://calendar.google.com/calendar/u/0/r/eventedit/${e.id}`
+            : "#");
+
         return (
           <div
             key={e.id}
-            className="flex items-center p-4 hover:bg-muted/30 transition-colors"
+            className="flex items-center p-4 hover:bg-muted/30 transition-colors group"
           >
             {/* Event Info */}
-            <div>
-              <div className="font-medium text-sm">
+            <div className="flex-1">
+              <a
+                href={calendarUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-sm hover:text-primary underline-offset-4 hover:underline inline-flex items-center gap-1"
+              >
                 {e.summary || "(No title)"}
-              </div>
+                <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </a>
               <div className="text-xs text-muted-foreground">
                 {formattedStart}
               </div>
@@ -72,7 +85,7 @@ export default function EventList({
                 </div>
               ) : null}
 
-              {e.id && <EventActions eventId={e.id} />}
+              {e.id && <EventActions eventId={e.id} htmlLink={e.htmlLink} />}
             </div>
           </div>
         );

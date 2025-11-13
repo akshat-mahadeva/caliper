@@ -18,6 +18,7 @@ export async function getEvents(params?: {
   maxResults?: number;
   pageToken?: string;
   upcomingOnly?: boolean;
+  allEvents?: boolean;
 }): Promise<PaginatedEventsResponse> {
   const accessToken = await getAccessToken();
   const url = new URL(`${GOOGLE_CALENDAR_API}/calendars/primary/events`);
@@ -27,6 +28,12 @@ export async function getEvents(params?: {
     url.searchParams.set("timeMin", new Date().toISOString());
     url.searchParams.set("singleEvents", "true");
     url.searchParams.set("orderBy", "startTime");
+  }
+
+  // For all events (including past), set orderBy to updated to get most recent
+  if (params?.allEvents) {
+    url.searchParams.set("singleEvents", "true");
+    url.searchParams.set("orderBy", "updated");
   }
 
   if (params?.maxResults)

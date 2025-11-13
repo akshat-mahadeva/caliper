@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { CardContent } from "@/components/ui/card";
 import type { GmailMessage } from "@/types/google-email.type";
 import { Button } from "@/components/ui/button";
-import { Reply } from "lucide-react";
+import { Reply, ExternalLink } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -80,23 +80,46 @@ export default function EmailList({
         return (
           <div
             key={email.id}
-            className="flex items-center justify-between p-4   hover:bg-muted/30 transition-colors"
+            className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors group"
           >
-            <div>
-              <div className="font-medium text-sm">{subject}</div>
+            <div className="flex-1">
+              <a
+                href={`https://mail.google.com/mail/u/0/#inbox/${email.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-sm hover:text-primary underline-offset-4 hover:underline inline-flex items-center gap-1"
+              >
+                {subject}
+                <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </a>
               <div className="text-xs text-muted-foreground">{from}</div>
             </div>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                setReplyTo(from);
-                setReplyOpen(true);
-              }}
-            >
-              <Reply className="w-4 h-4" />
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  window.open(
+                    `https://mail.google.com/mail/u/0/#inbox/${email.id}`,
+                    "_blank"
+                  )
+                }
+              >
+                <ExternalLink className="w-4 h-4 mr-1" />
+                View
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  setReplyTo(from);
+                  setReplyOpen(true);
+                }}
+              >
+                <Reply className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         );
       })}

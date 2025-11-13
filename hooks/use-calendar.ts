@@ -25,6 +25,7 @@ export function useEvents(params?: {
   maxResults?: number;
   pageToken?: string;
   upcomingOnly?: boolean;
+  allEvents?: boolean;
 }) {
   return useQuery<PaginatedEventsResponse>({
     queryKey: ["calendar-events", params],

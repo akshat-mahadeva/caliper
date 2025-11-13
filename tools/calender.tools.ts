@@ -34,6 +34,22 @@ export const calendarTools = {
     },
   }),
 
+  getAllEvents: tool({
+    description:
+      "Fetch all events (including past events) from the primary Google Calendar. Use this when user asks for 'last N events', 'recent events', or 'all events'. Returns up to 20 events by default, ordered by most recently updated.",
+    inputSchema: z.object({
+      maxResults: z.number().int().max(20).optional(),
+    }),
+    needsApproval: false,
+    async execute(params?: { maxResults?: number }) {
+      const opts = { ...params, allEvents: true };
+      if (!opts.maxResults) opts.maxResults = 20;
+      const result = await getEvents(opts);
+      // Return just the items array for the agent
+      return result.items;
+    },
+  }),
+
   getEventById: tool({
     description: "Fetch a single calendar event by id.",
     inputSchema: z.object({ eventId: z.string() }),

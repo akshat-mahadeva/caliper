@@ -37,6 +37,7 @@ export interface GoogleCalendarListResponse {
 
 export interface CalendarEvent {
   id?: string;
+  htmlLink?: string;
   summary?: string;
   description?: string;
   location?: string;

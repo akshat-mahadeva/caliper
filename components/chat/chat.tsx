@@ -138,6 +138,14 @@ const Chat = () => {
                             />
                           );
 
+                        case "tool-getAllEvents":
+                          return (
+                            <DisplayEventToolInterface
+                              part={part as unknown as DisplayEventTool}
+                              key={i}
+                            />
+                          );
+
                         case "tool-listEventsFiltered":
                           return (
                             <DisplayEventToolInterface

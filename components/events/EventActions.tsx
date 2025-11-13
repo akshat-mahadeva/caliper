@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Trash2, MoreHorizontal } from "lucide-react";
+import { Eye, Trash2, MoreHorizontal, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,11 +14,17 @@ import DeleteAlert from "./DeleteAlert";
 
 interface Props {
   eventId: string;
+  htmlLink?: string;
 }
 
-export default function EventActions({ eventId }: Props) {
+export default function EventActions({ eventId, htmlLink }: Props) {
   const [openModal, setOpenModal] = useState(false);
   const [openAlert, setOpenAlert] = useState(false);
+
+  // Prefer htmlLink from Google API, fallback to constructed URL
+  const calendarUrl =
+    htmlLink ||
+    `https://calendar.google.com/calendar/u/0/r/eventedit/${eventId}`;
 
   return (
     <div className="flex items-center gap-2">
@@ -29,6 +35,10 @@ export default function EventActions({ eventId }: Props) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => window.open(calendarUrl, "_blank")}>
+            <ExternalLink className="w-4 h-4 mr-2" />
+            Open in Google Calendar
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setOpenModal(true)}>
             <Eye className="w-4 h-4 mr-2" />
             View / Edit

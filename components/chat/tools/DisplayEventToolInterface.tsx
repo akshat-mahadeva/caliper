@@ -45,6 +45,10 @@ export type DisplayEventTool = ToolUIPart<{
     input: DisplayEventToolInputType;
     output: GoogleCalendarEvent[];
   };
+  getAllEvents: {
+    input: DisplayEventToolInputType;
+    output: GoogleCalendarEvent[];
+  };
   listEventsFiltered: {
     input: DisplayListEventsFilteredInputType;
     output: GoogleCalendarEvent[];
@@ -60,6 +64,8 @@ const DisplayEventToolInterface = ({ part }: { part: DisplayEventTool }) => {
     switch (part.type) {
       case "tool-getEvents":
         return "Events";
+      case "tool-getAllEvents":
+        return "All Events";
       case "tool-listEventsFiltered":
         return "Filtered Events";
       case "tool-filterEvents":
