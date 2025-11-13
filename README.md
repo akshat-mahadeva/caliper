@@ -142,189 +142,19 @@ A modern productivity dashboard that combines **Google Calendar** and **Gmail** 
 
 ## 📧 Gmail Integration
 
-### Server Actions (`actions/google-email.ts`)
-
-```typescript
-export async function listEmails(
-  pageToken?: string
-): Promise<PaginatedEmailResponse> {
-  const accessToken = await getAccessToken();
-  const gmail = google.gmail({ version: "v1", auth: accessToken });
-
-  const response = await gmail.users.messages.list({
-    userId: "me",
-    maxResults: 10,
-    pageToken,
-    q: "in:inbox",
-  });
-
-  // Process messages and return paginated response
-  return {
-    emails: processedEmails,
-    nextPageToken: response.data.nextPageToken,
-    hasMore: !!response.data.nextPageToken,
-  };
-}
-```
-
-### Agent Tools (`tools/gmail.tools.ts`)
-
-```typescript
-export const listEmailsTool: Tool = {
-  name: "listEmails",
-  description: "List recent emails from inbox",
-  parameters: {
-    type: "object",
-    properties: {
-      page: { type: "number", description: "Page number for pagination" },
-    },
-  },
-  execute: async ({ page = 1 }) => {
-    const pageToken = page > 1 ? getPageToken(page) : undefined;
-    const result = await listEmails(pageToken);
-    return result.emails; // Agent gets clean array
-  },
-};
-```
-
-### Client Hook (`hooks/use-gmail.ts`)
-
-```typescript
-export function useEmails(page: number = 1) {
-  return useQuery({
-    queryKey: ["emails", page],
-    queryFn: () => listEmails(getPageToken(page)),
-    refetchInterval: 30000, // Real-time updates
-    staleTime: 10000,
-  });
-}
-```
+The Gmail integration provides secure server actions for listing, searching, and sending emails with pagination support. Agent tools enable natural language email management, while client hooks handle data fetching with real-time updates.
 
 ## 📅 Calendar Integration
 
-### Server Actions (`actions/google-calendar.ts`)
-
-```typescript
-export async function getEvents(
-  upcomingOnly: boolean = true
-): Promise<CalendarEvent[]> {
-  const accessToken = await getAccessToken();
-  const calendar = google.calendar({ version: "v3", auth: accessToken });
-
-  const timeMin = upcomingOnly ? new Date().toISOString() : undefined;
-
-  const response = await calendar.events.list({
-    calendarId: "primary",
-    timeMin,
-    maxResults: 10,
-    singleEvents: true,
-    orderBy: "startTime",
-  });
-
-  return (
-    response.data.items?.map((event) => ({
-      id: event.id!,
-      summary: event.summary!,
-      start: event.start!,
-      end: event.end!,
-      htmlLink: event.htmlLink!, // Deep linking support
-    })) || []
-  );
-}
-```
-
-### Agent Tools (`tools/calender.tools.ts`)
-
-```typescript
-export const getUpcomingEventsTool: Tool = {
-  name: "getUpcomingEvents",
-  description: "Get upcoming calendar events",
-  execute: async () => {
-    return await getEvents(true); // Only upcoming events
-  },
-};
-
-export const getAllEventsTool: Tool = {
-  name: "getAllEvents",
-  description: "Get recent calendar events (last 10)",
-  execute: async () => {
-    return await getEvents(false); // All recent events
-  },
-};
-```
+Calendar integration supports viewing, creating, updating, and deleting events through server actions. Agent tools allow conversational event management, with deep linking to Google Calendar for direct access.
 
 ## 🤖 AI Agent Configuration
 
-### Agent Setup (`agent/index.ts`)
-
-```typescript
-import { ToolLoopAgent } from "@copilotkit/runtime";
-import { gmailTools } from "../tools/gmail.tools";
-import { calendarTools } from "../tools/calender.tools";
-
-export const agent = new ToolLoopAgent({
-  tools: [...gmailTools, ...calendarTools],
-  runtime: "copilotkit",
-  temperature: 0.7,
-  maxTokens: 1000,
-});
-```
-
-### Tool Approval Flow
-
-Sensitive operations require user approval:
-
-```typescript
-// Example: Email sending requires approval
-export const sendEmailTool: Tool = {
-  name: "sendEmail",
-  description: "Send an email (requires approval)",
-  requiresApproval: true, // Triggers approval UI
-  execute: async ({ to, subject, body }) => {
-    // Approval granted, proceed with sending
-    return await sendEmail({ to, subject, body });
-  },
-};
-```
+The AI agent uses ToolLoopAgent with integrated Gmail and Calendar tools. Sensitive operations require user approval through a secure approval flow.
 
 ## 🎨 UI Components
 
-### Pagination Component
-
-```typescript
-// components/emails/EmailList.tsx
-export function EmailList() {
-  const [page, setPage] = useState(1);
-  const { data: emailData } = useEmails(page);
-
-  return (
-    <div>
-      {emailData?.emails.map((email) => (
-        <EmailItem key={email.id} email={email} />
-      ))}
-      {emailData?.hasMore && (
-        <Button onClick={() => setPage((p) => p + 1)}>Load More</Button>
-      )}
-    </div>
-  );
-}
-```
-
-### Deep Linking
-
-```typescript
-// components/events/EventItem.tsx
-export function EventItem({ event }: { event: CalendarEvent }) {
-  return (
-    <div>
-      <h3>{event.summary}</h3>
-      <a href={event.htmlLink} target="_blank" rel="noopener">
-        Open in Google Calendar
-      </a>
-    </div>
-  );
-}
-```
+The UI features paginated email and event lists, with deep linking support. Components are built using shadcn/ui for a modern, responsive interface.
 
 ## 🚀 Deployment
 
