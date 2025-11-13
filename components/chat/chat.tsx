@@ -51,16 +51,44 @@ import DisplaySingleEmailInterface, {
 import DisplayLabelsInterface, {
   DisplayLabelsTool,
 } from "./tools/DisplayLabelsInterface";
+import { useQueryClient } from "@tanstack/react-query";
 
 export type AgentUIMessage = InferAgentUIMessage<typeof productivityAgent>;
 
 const Chat = () => {
   const [input, setInput] = useState("");
+
+  const queryClient = useQueryClient();
+
   const { messages, sendMessage, status, addToolApprovalResponse } =
     useChat<AgentUIMessage>({
       sendAutomaticallyWhen:
         lastAssistantMessageIsCompleteWithApprovalResponses,
       transport: new DefaultChatTransport({ api: "/api/agent" }),
+
+      onFinish: async (event) => {
+        const toolNames = event.message.parts
+          .filter((part) => part.type.startsWith("tool-"))
+          .map((part) => part.type.replace("tool-", ""));
+
+        const hasCalendarChanges = toolNames.some((name) =>
+          ["createEvent", "updateEvent", "deleteEvent"].includes(name)
+        );
+
+        const hasEmailChanges = toolNames.some((name) =>
+          ["sendEmail", "modifyMessageLabels", "markAsRead"].includes(name)
+        );
+
+        if (hasCalendarChanges) {
+          await queryClient.invalidateQueries({
+            queryKey: ["calendar-events"],
+          });
+        }
+
+        if (hasEmailChanges) {
+          await queryClient.invalidateQueries({ queryKey: ["emails"] });
+        }
+      },
     });
 
   const handleSubmit = () => {

@@ -12,6 +12,7 @@ import type {
   CalendarEvent,
   CreateEventParams,
   UpdateEventParams,
+  PaginatedEventsResponse,
 } from "@/types/google-calendar.type";
 
 /* 
@@ -20,12 +21,16 @@ import type {
 → Fetch all events (with caching, revalidation, and filters)
 ------------------------------------------------------
 */
-export function useEvents() {
-  return useQuery<CalendarEvent[]>({
-    queryKey: ["calendar-events"],
+export function useEvents(params?: {
+  maxResults?: number;
+  pageToken?: string;
+  upcomingOnly?: boolean;
+}) {
+  return useQuery<PaginatedEventsResponse>({
+    queryKey: ["calendar-events", params],
     queryFn: async () => {
-      const res = await getEvents();
-      return res.items || [];
+      const res = await getEvents(params);
+      return res;
     },
     staleTime: 1000 * 60 * 2, // 2 minutes cache
     refetchOnWindowFocus: true,
@@ -118,7 +123,7 @@ export function useCalendarEvents() {
     queryKey: ["calendar-events"],
     queryFn: async () => {
       const res = await getEvents();
-      return res?.items ?? [];
+      return res.items ?? [];
     },
   });
 }

@@ -53,3 +53,9 @@ export interface ModifyLabelsParams {
   addLabelIds?: string[];
   removeLabelIds?: string[];
 }
+
+// Paginated email response
+export interface PaginatedEmailResponse {
+  messages: GmailMessage[];
+  nextPageToken?: string;
+}

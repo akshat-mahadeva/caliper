@@ -8,6 +8,7 @@ import type {
   SendEmailParams,
   SendEmailResponse,
   GmailLabel,
+  PaginatedEmailResponse,
 } from "@/types/google-email.type";
 
 const GMAIL_API_BASE =
@@ -61,13 +62,13 @@ export async function sendEmail({
   return res.json();
 }
 
-/** List messages (returns detailed messages) */
+/** List messages (returns detailed messages with pagination) */
 export async function listEmails(params?: {
   q?: string;
   pageToken?: string;
   labelIds?: string[];
   maxResults?: number;
-}): Promise<GmailMessage[]> {
+}): Promise<PaginatedEmailResponse> {
   const token = await getAccessToken();
 
   // 1) list message ids
@@ -121,7 +122,10 @@ export async function listEmails(params?: {
     })
   );
 
-  return details;
+  return {
+    messages: details,
+    nextPageToken: listJson.nextPageToken,
+  };
 }
 
 /** get full message by id */
@@ -204,5 +208,6 @@ export async function searchEmails(params?: {
   maxResults?: number;
 }): Promise<GmailMessage[]> {
   // re-use listEmails (which already gets metadata headers)
-  return listEmails(params);
+  const result = await listEmails(params);
+  return result.messages;
 }

@@ -19,11 +19,18 @@ import { tool } from "ai";
 
 export const calendarTools = {
   getEvents: tool({
-    description: "Fetch upcoming events from the primary Google Calendar.",
-    inputSchema: z.object({}),
+    description:
+      "Fetch upcoming events from the primary Google Calendar. Returns future events only, up to 20 by default.",
+    inputSchema: z.object({
+      maxResults: z.number().int().max(20).optional(),
+    }),
     needsApproval: false,
-    async execute() {
-      return await getEvents();
+    async execute(params?: { maxResults?: number }) {
+      const opts = { ...params, upcomingOnly: true };
+      if (!opts.maxResults) opts.maxResults = 20;
+      const result = await getEvents(opts);
+      // Return just the items array for the agent
+      return result.items;
     },
   }),
 
@@ -88,6 +95,7 @@ export const calendarTools = {
     description: `
       Dynamically filter calendar events using Google Calendar API.
       You can filter by date range, keyword, attendee email, or extended properties.
+      Returns up to 20 events by default.
     `,
     inputSchema: z.object({
       timeMin: z
@@ -106,8 +114,10 @@ export const calendarTools = {
         ),
       maxResults: z
         .number()
+        .int()
+        .max(20)
         .optional()
-        .describe("Maximum number of results to return."),
+        .describe("Maximum number of results to return (max 20)."),
       singleEvents: z
         .boolean()
         .optional()
@@ -132,7 +142,11 @@ export const calendarTools = {
     }),
     needsApproval: false,
     async execute(params) {
-      return await listEventsFilteredDynamic(params);
+      const opts = { ...params };
+      if (!opts.maxResults) opts.maxResults = 20;
+      const result = await listEventsFilteredDynamic(opts);
+      // Return just the items array for the agent
+      return result.items;
     },
   }),
 

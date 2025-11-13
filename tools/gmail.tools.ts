@@ -30,23 +30,23 @@ export const gmailTools = {
 
   listEmails: tool({
     description:
-      "List top email threads (metadata). Returns up to top 8 by default.",
+      "List top email threads (metadata). Returns up to 20 emails by default.",
     inputSchema: z.object({
       q: z.string().optional(),
       labelIds: z.array(z.string()).optional(),
-      pageToken: z.string().optional(),
-      maxResults: z.number().int().optional(),
+      maxResults: z.number().int().max(20).optional(),
     }),
     needsApproval: false,
     async execute(params: {
       q?: string;
       labelIds?: string[];
-      pageToken?: string;
       maxResults?: number;
     }) {
       const opts = { ...params };
-      if (!opts.maxResults) opts.maxResults = 8;
-      return await listEmails(opts);
+      if (!opts.maxResults) opts.maxResults = 20;
+      // Don't pass pageToken to agent - only return messages array
+      const result = await listEmails(opts);
+      return result.messages;
     },
   }),
 
@@ -104,15 +104,16 @@ export const gmailTools = {
 
   searchEmails: tool({
     description:
-      "Search emails using Gmail query syntax and return top results (metadata).",
+      "Search emails using Gmail query syntax and return top results (metadata). Max 20 results.",
     inputSchema: z.object({
       q: z.string().optional(),
-      maxResults: z.number().int().optional(),
+      maxResults: z.number().int().max(20).optional(),
     }),
     needsApproval: false,
     async execute(params: { q?: string; maxResults?: number }) {
       const opts = { ...params };
-      if (!opts.maxResults) opts.maxResults = 8;
+      if (!opts.maxResults) opts.maxResults = 20;
+      // searchEmails already returns just messages array
       return await searchEmails({ q: opts.q, maxResults: opts.maxResults });
     },
   }),

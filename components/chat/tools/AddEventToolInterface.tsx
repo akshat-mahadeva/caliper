@@ -11,9 +11,9 @@ import {
   CreateEventParams,
   GoogleCalendarEvent,
 } from "@/types/google-calendar.type";
-import { Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import Image from "next/image";
 
 type DisplayCreateEventToolInputType = CreateEventParams;
 
@@ -47,7 +47,14 @@ const AddEventToolInterface = ({
         type={part.type}
         state={part.state}
         title={"Create Event"}
-        icon={<Calendar className="size-4" />}
+        icon={
+          <Image
+            src="/logos/google-calendar.svg"
+            alt="Calendar"
+            width={20}
+            height={20}
+          />
+        }
       />
       {part.state === "approval-requested" && (
         <ToolContent className="p-3">

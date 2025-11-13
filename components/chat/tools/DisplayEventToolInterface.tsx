@@ -8,9 +8,9 @@ import {
   ToolHeader,
   ToolOutput,
 } from "@/components/ai-elements/tool";
-import { GoogleCalendarListResponse } from "@/types/google-calendar.type";
+import { GoogleCalendarEvent } from "@/types/google-calendar.type";
 import EventList from "@/components/events/EventList";
-import { Calendar } from "lucide-react";
+import Image from "next/image";
 
 type DisplayEventToolInputType = Record<string, never>;
 
@@ -43,15 +43,15 @@ type DisplayFilterEventsInputType = {
 export type DisplayEventTool = ToolUIPart<{
   getEvents: {
     input: DisplayEventToolInputType;
-    output: GoogleCalendarListResponse;
+    output: GoogleCalendarEvent[];
   };
   listEventsFiltered: {
     input: DisplayListEventsFilteredInputType;
-    output: GoogleCalendarListResponse;
+    output: GoogleCalendarEvent[];
   };
   filterEvents: {
     input: DisplayFilterEventsInputType;
-    output: GoogleCalendarListResponse;
+    output: GoogleCalendarEvent[];
   };
 }>;
 
@@ -75,7 +75,14 @@ const DisplayEventToolInterface = ({ part }: { part: DisplayEventTool }) => {
         type={part.type}
         state={part.state}
         title={getTitle()}
-        icon={<Calendar className="size-4" />}
+        icon={
+          <Image
+            src="/logos/google-calendar.svg"
+            alt="Calendar"
+            width={20}
+            height={20}
+          />
+        }
       />
       <ToolContent className="p-3">
         {part.output ? (
@@ -84,7 +91,7 @@ const DisplayEventToolInterface = ({ part }: { part: DisplayEventTool }) => {
             output={
               <>
                 <EventList
-                  events={part.output.items}
+                  events={part.output}
                   isLoading={false}
                   error={null}
                 />

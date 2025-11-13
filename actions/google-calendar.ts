@@ -6,23 +6,44 @@ import type {
   UpdateEventParams,
   DeleteEventParams,
   GetEventByIdParams,
-  GoogleCalendarListResponse,
   GoogleCalendarEvent,
   FreeBusyRequest,
   FreeBusyResponse,
+  PaginatedEventsResponse,
 } from "@/types/google-calendar.type";
 
 const GOOGLE_CALENDAR_API = process.env.GOOGLE_CALENDAR_API;
 
-export async function getEvents(): Promise<GoogleCalendarListResponse> {
+export async function getEvents(params?: {
+  maxResults?: number;
+  pageToken?: string;
+  upcomingOnly?: boolean;
+}): Promise<PaginatedEventsResponse> {
   const accessToken = await getAccessToken();
-  const res = await fetch(`${GOOGLE_CALENDAR_API}/calendars/primary/events`, {
+  const url = new URL(`${GOOGLE_CALENDAR_API}/calendars/primary/events`);
+
+  // Filter for upcoming events only if flag is set
+  if (params?.upcomingOnly) {
+    url.searchParams.set("timeMin", new Date().toISOString());
+    url.searchParams.set("singleEvents", "true");
+    url.searchParams.set("orderBy", "startTime");
+  }
+
+  if (params?.maxResults)
+    url.searchParams.set("maxResults", String(params.maxResults));
+  if (params?.pageToken) url.searchParams.set("pageToken", params.pageToken);
+
+  const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
 
   if (!res.ok) throw new Error("Failed to fetch events");
-  return res.json();
+  const data = await res.json();
+  return {
+    items: data.items || [],
+    nextPageToken: data.nextPageToken,
+  };
 }
 
 export async function getEventById({
@@ -54,8 +75,14 @@ export async function createEvent(
       body: JSON.stringify({
         summary: data.summary,
         description: data.description,
-        start: { dateTime: data.start },
-        end: { dateTime: data.end },
+        start: {
+          dateTime: data.start,
+          timeZone: "Asia/Kolkata", // ✅ ADD THIS
+        },
+        end: {
+          dateTime: data.end,
+          timeZone: "Asia/Kolkata", // ✅ ADD THIS
+        },
         attendees: data.attendees?.map((email) => ({ email })),
       }),
     });
@@ -123,7 +150,8 @@ export async function listEventsFilteredDynamic(params?: {
   showHiddenInvitations?: boolean;
   privateExtendedProperty?: string;
   sharedExtendedProperty?: string;
-}): Promise<GoogleCalendarListResponse> {
+  pageToken?: string;
+}): Promise<PaginatedEventsResponse> {
   const accessToken = await getAccessToken();
   const url = new URL(`${GOOGLE_CALENDAR_API}/calendars/primary/events`);
   if (params?.timeMin) url.searchParams.set("timeMin", params.timeMin);
@@ -151,6 +179,7 @@ export async function listEventsFilteredDynamic(params?: {
       "sharedExtendedProperty",
       params.sharedExtendedProperty
     );
+  if (params?.pageToken) url.searchParams.set("pageToken", params.pageToken);
 
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -161,7 +190,11 @@ export async function listEventsFilteredDynamic(params?: {
     console.error("listEventsFilteredDynamic failed:", res.status, txt);
     throw new Error("Failed to fetch filtered events");
   }
-  return res.json();
+  const data = await res.json();
+  return {
+    items: data.items || [],
+    nextPageToken: data.nextPageToken,
+  };
 }
 /** freeBusy: check availability for a set of calendars (attendees)
  * items: [{ id: 'primary' } | { id: 'attendeeEmail' }]

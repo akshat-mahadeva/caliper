@@ -9,7 +9,7 @@ import {
   ToolOutput,
 } from "@/components/ai-elements/tool";
 import { GoogleCalendarEvent } from "@/types/google-calendar.type";
-import { Calendar } from "lucide-react";
+import Image from "next/image";
 
 type DisplaySingleEventToolInputType = {
   eventId: string;
@@ -43,7 +43,14 @@ const DisplaySingleEventInterface = ({
         type={part.type}
         state={part.state}
         title={"Event Details"}
-        icon={<Calendar className="size-4" />}
+        icon={
+          <Image
+            src="/logos/google-calendar.svg"
+            alt="Calendar"
+            width={20}
+            height={20}
+          />
+        }
       />
       <ToolContent className="p-3">
         {part.output ? (

@@ -112,3 +112,9 @@ export interface FreeBusyResponse {
     };
   };
 }
+
+// Paginated calendar events response
+export interface PaginatedEventsResponse {
+  items: GoogleCalendarEvent[];
+  nextPageToken?: string;
+}

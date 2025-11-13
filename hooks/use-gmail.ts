@@ -6,6 +6,7 @@ import type {
   GmailMessage,
   SendEmailParams,
   SendEmailResponse,
+  PaginatedEmailResponse,
 } from "@/types/google-email.type";
 import { listEmails, getEmailById, sendEmail } from "@/actions/google-email";
 
@@ -13,8 +14,9 @@ export function useEmails(filter?: {
   q?: string;
   labelIds?: string[];
   maxResults?: number;
+  pageToken?: string;
 }) {
-  return useQuery<GmailMessage[]>({
+  return useQuery<PaginatedEmailResponse>({
     queryKey: ["emails", filter],
     queryFn: async () => {
       return await listEmails(filter);

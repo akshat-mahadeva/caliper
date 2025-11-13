@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import ComposeEmail from "./ComposeEmail";
 import EmailList from "./EmailList";
 import {
@@ -9,23 +9,46 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationPrevious,
+  PaginationNext,
+} from "@/components/ui/pagination";
 import Image from "next/image";
 import { useEmails } from "@/hooks/use-gmail";
-import type { GmailMessage } from "@/types/google-email.type";
 
 export default function EmailsSection() {
-  const {
-    data: emailData = [],
-    isLoading,
-    error,
-  } = useEmails({ labelIds: ["INBOX"], maxResults: 12 });
+  const [pageToken, setPageToken] = useState<string | undefined>(undefined);
+  const [pageHistory, setPageHistory] = useState<string[]>([]);
 
-  // If your hook returns an array of GmailMessage (based on our latest use-gmail.ts)
-  const emails: GmailMessage[] = emailData;
+  const { data, isLoading, error } = useEmails({
+    labelIds: ["INBOX"],
+    maxResults: 10,
+    pageToken,
+  });
 
-  // If instead your hook still returns GmailListResponse (with .messages array),
-  // use this line instead:
-  // const emails: GmailMessage[] = emailData?.messages ?? [];
+  const emails = data?.messages ?? [];
+  const nextPageToken = data?.nextPageToken;
+  const hasPrevious = pageHistory.length > 0;
+  const hasNext = !!nextPageToken;
+
+  const handlePrevious = () => {
+    if (pageHistory.length > 0) {
+      const newHistory = [...pageHistory];
+      const previousToken = newHistory.pop();
+      setPageHistory(newHistory);
+      setPageToken(previousToken);
+    }
+  };
+
+  const handleNext = () => {
+    if (nextPageToken) {
+      setPageHistory([...pageHistory, pageToken || ""]);
+      setPageToken(nextPageToken);
+    }
+  };
 
   return (
     <Card>
@@ -48,6 +71,31 @@ export default function EmailsSection() {
       </CardHeader>
 
       <EmailList emails={emails} isLoading={isLoading} error={error} />
+
+      {!isLoading && !error && emails.length > 0 && (
+        <Pagination>
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                onClick={handlePrevious}
+                className={
+                  !hasPrevious
+                    ? "pointer-events-none opacity-50"
+                    : "cursor-pointer"
+                }
+              />
+            </PaginationItem>
+            <PaginationItem>
+              <PaginationNext
+                onClick={handleNext}
+                className={
+                  !hasNext ? "pointer-events-none opacity-50" : "cursor-pointer"
+                }
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+      )}
     </Card>
   );
 }
