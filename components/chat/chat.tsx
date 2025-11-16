@@ -98,9 +98,9 @@ const Chat = () => {
     }
   };
   return (
-    <div className="flex-1 max-w-[30%] w-full border-l p-5 flex flex-col">
+    <div className="flex-1 w-full border-l p-5 flex flex-col">
       <div className="flex-1 flex flex-col overflow-hidden mb-4">
-        <Conversation className="flex-1 w-full flex flex-col">
+        <Conversation className="flex-1 max-w-2xl mx-auto w-full flex flex-col">
           <ConversationContent className="flex-1 w-full flex flex-col ">
             {messages.length === 0 ? (
               <ConversationEmptyState
@@ -233,13 +233,13 @@ const Chat = () => {
 
       <PromptInput
         onSubmit={handleSubmit}
-        className=" w-full  max-w-2xl mx-auto relative border-none "
+        className=" w-full  max-w-2xl mx-auto   relative border-none "
       >
         <PromptInputTextarea
           value={input}
           placeholder="Say something..."
           onChange={(e) => setInput(e.currentTarget.value)}
-          className="pr-12 h-24"
+          className="pr-12 h-24 "
         />
         <PromptInputSubmit
           status={status === "streaming" ? "streaming" : "ready"}
