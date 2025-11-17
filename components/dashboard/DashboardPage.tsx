@@ -62,6 +62,16 @@ const DashboardPage = () => {
     );
   }, [selectedCampaign]);
 
+  // Deterministic date formatter to avoid SSR/CSR locale mismatches
+  const formatDate = (iso?: string | number | undefined) => {
+    if (!iso) return "";
+    const d = new Date(String(iso));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${day}/${m}/${y}`;
+  };
+
   const signupColumns = [
     { key: "name", header: "Name" },
     { key: "email", header: "Email" },
@@ -69,10 +79,7 @@ const DashboardPage = () => {
     {
       key: "createdAt",
       header: "Signed Up",
-      render: (value: string | number | undefined) =>
-        typeof value === "string"
-          ? new Date(value).toLocaleDateString()
-          : value,
+      render: (value: string | number | undefined) => formatDate(value),
     },
   ];
 
