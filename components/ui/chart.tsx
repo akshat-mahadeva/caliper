@@ -86,9 +86,11 @@ const ChartStyle = ({ id, config }: { id: string; config?: ChartConfig }) => {
             const body = colorConfig
               .map(([key, itemConfig]) => {
                 if (!itemConfig) return null;
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 const themeObj = (itemConfig as any).theme;
                 const color =
                   (themeObj && themeObj[theme as keyof typeof themeObj]) ||
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   (itemConfig as any).color;
                 return color ? `  --color-${key}: ${color};` : null;
               })
@@ -178,7 +180,7 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        "border-border/50 bg-background grid min-w-[8rem] items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl",
+        "border-border/50 bg-background grid min-w-32 items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl",
         className
       )}
     >

@@ -48,7 +48,7 @@ export default function AnalyticsSelector({
           onValueChange={(v) => onTimeframeChange(v)}
           defaultValue={timeframe}
         >
-          <SelectTrigger className="w-[160px]">
+          <SelectTrigger className="w-40">
             <SelectValue placeholder="Last 7 days" />
           </SelectTrigger>
           <SelectContent>
