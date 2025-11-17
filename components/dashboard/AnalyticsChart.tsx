@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { TrendingUp } from "lucide-react";
-import { Line, LineChart, CartesianGrid, XAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
 
 import {
   Card,
@@ -17,6 +17,8 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
 } from "@/components/ui/chart";
 
 import type { AnalyticsPoint } from "@/lib/dummy/dummy-graph-data";
@@ -87,40 +89,85 @@ export default function AnalyticsChart({
     return aggregateByDays(data, 14); // bi-weekly for very long series
   }, [data]);
 
-  const tickInterval = Math.max(1, Math.floor(processed.length / 8));
-
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <ChartContainer config={chartConfig}>
-          <LineChart accessibilityLayer data={processed}>
+      <CardContent className="px-2 sm:px-6">
+        <ChartContainer
+          config={chartConfig}
+          className="aspect-auto h-[250px] w-full"
+        >
+          <AreaChart accessibilityLayer data={processed}>
+            <defs>
+              <linearGradient id="fillSignups" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-signups)"
+                  stopOpacity={0.8}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-signups)"
+                  stopOpacity={0.1}
+                />
+              </linearGradient>
+              <linearGradient id="fillVisitors" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-visitors)"
+                  stopOpacity={0.8}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-visitors)"
+                  stopOpacity={0.1}
+                />
+              </linearGradient>
+            </defs>
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="date"
               tickLine={false}
-              tickMargin={8}
               axisLine={false}
-              tickFormatter={(value) => value.slice(5)}
-              interval={tickInterval}
+              tickMargin={8}
+              minTickGap={32}
+              tickFormatter={(value) => {
+                const date = new Date(value);
+                return date.toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                });
+              }}
             />
             <ChartTooltip
               cursor={false}
-              content={<ChartTooltipContent indicator="dashed" />}
+              content={
+                <ChartTooltipContent
+                  labelFormatter={(value) => {
+                    return new Date(value).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                    });
+                  }}
+                  indicator="dot"
+                />
+              }
             />
             {keys.map((key) => (
-              <Line
+              <Area
                 key={key}
                 dataKey={key}
+                type="natural"
+                fill={`url(#fill${key.charAt(0).toUpperCase() + key.slice(1)})`}
                 stroke={`var(--color-${key})`}
-                strokeWidth={2}
-                dot={false}
+                stackId="a"
               />
             ))}
-          </LineChart>
+            <ChartLegend content={<ChartLegendContent />} />
+          </AreaChart>
         </ChartContainer>
       </CardContent>
       <CardFooter className="flex-col items-start gap-2 text-sm">
