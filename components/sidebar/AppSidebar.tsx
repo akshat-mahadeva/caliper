@@ -1,3 +1,4 @@
+"use client";
 import {
   Sidebar,
   SidebarContent,
@@ -12,6 +13,8 @@ import {
 } from "@/components/ui/sidebar";
 import UserDialog from "../user/UserDialog";
 import { Bot, Calendar, Home, Inbox } from "lucide-react";
+import { usePathname } from "next/navigation";
+import Link from "next/link";
 
 const items = [
   {
@@ -36,6 +39,7 @@ const items = [
   },
 ];
 export default function AppSidebar() {
+  const path = usePathname();
   return (
     <Sidebar>
       <SidebarHeader>
@@ -48,11 +52,11 @@ export default function AppSidebar() {
             <SidebarMenu>
               {items.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <a href={item.url}>
+                  <SidebarMenuButton isActive={path === item.url} asChild>
+                    <Link href={item.url}>
                       <item.icon />
                       <span>{item.title}</span>
-                    </a>
+                    </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
