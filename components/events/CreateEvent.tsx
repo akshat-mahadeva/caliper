@@ -119,7 +119,7 @@ export default function CreateEvent() {
         </DialogHeader>
 
         {user && (
-          <div className="flex items-center gap-3 mb-3">
+          <div className="flex items-center bg-accent/60 p-2 rounded-lg gap-3 mb-3">
             <Image
               src={user.picture}
               alt={user.name}
