@@ -1,230 +1,89 @@
-# Cal - AI Productivity Assistant
+# Cal — README (expanded for LLM context)
 
-A modern productivity dashboard that combines **Google Calendar** and **Gmail** with an AI-powered conversational interface. Built with Next.js 14, this application enables users to manage their calendar events and emails through natural language conversations with an AI agent.
+Cal is an AI productivity assistant that combines Google Calendar and Gmail with conversational interfaces (text and voice). This README summarizes core functionality, setup, architecture, and developer notes useful for LLMs and engineers.
 
-## 🚀 Features
+Core features
 
-- **🤖 AI Chat Interface**: Conversational AI agent powered by Groq API and AI SDK v6
-- **📅 Google Calendar Integration**: View, create, update, and delete calendar events with deep linking
-- **📧 Gmail Integration**: Read, search, and send emails with pagination support
-- **🔒 Tool Approvals**: Secure approval flows for sensitive actions (sending emails, creating events)
-- **📱 Modern UI**: Built with shadcn/ui components and Tailwind CSS
-- **🔐 OAuth Authentication**: Secure Google OAuth 2.0 integration
-- **📄 Pagination**: Efficient loading of emails and events (10 items per page)
-- **🔗 Deep Linking**: Direct links to Google Calendar events and Gmail messages
-- **⚡ Real-time Updates**: Automatic data refresh with configurable intervals
+- Conversational agent that reads, searches, creates, updates, and deletes calendar events and emails.
+- Approval flows for sensitive actions (send email, create/delete events).
+- Email and calendar pagination with deep links into Google UIs.
 
-## 🛠 Tech Stack
+Tech stack
 
-- **Framework**: Next.js 14 (App Router) with TypeScript
-- **UI**: shadcn/ui, Tailwind CSS
-- **State Management**: TanStack Query (React Query) for intelligent caching
-- **AI**: AI SDK v6, Groq API, ToolLoopAgent
-- **Authentication**: Google OAuth 2.0 via NextAuth.js
-- **APIs**: Google Calendar API v3, Gmail API
-- **Database**: None required (direct API integration)
-- **Deployment**: Vercel-ready with serverless functions
+- Framework: Next.js 14 (App Router) + TypeScript
+- UI: shadcn/ui + Tailwind CSS
+- State & Caching: TanStack Query
+- AI: AI SDK v6 + Groq models via `ToolLoopAgent`
+- Auth: NextAuth.js (Google OAuth)
 
-## 🏗 Architecture Overview
+Architecture overview
 
-```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Next.js App   │    │   AI Agent      │    │   Google APIs   │
-│   (Frontend)    │◄──►│   (ToolLoop)    │◄──►│   (Calendar &   │
-│                 │    │                 │    │    Gmail)      │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-         │                        │
-         ▼                        ▼
-┌─────────────────┐    ┌─────────────────┐
-│  Server Actions │    │   Agent Tools   │
-│  (API Calls)    │    │  (ToolDefs)     │
-└─────────────────┘    └─────────────────┘
-```
+- Next.js frontend ↔ server actions ↔ Google APIs. Agents orchestrate tool calls and approvals.
+- Key folders:
+  - `actions/` — server action implementations (Google Calendar, Gmail)
+  - `agent/` — agent configuration and runtime
+  - `tools/` — tool definitions invoked by agents
+  - `app/`, `components/` — UI, pages, and components
 
-### Data Flow
+Getting started (dev)
 
-1. **User Request** → AI Agent processes natural language
-2. **Tool Selection** → Agent chooses appropriate tools (calendar, email)
-3. **Approval Flow** → Sensitive actions require user confirmation
-4. **API Execution** → Server actions call Google APIs securely
-5. **Data Return** → Results displayed in UI with pagination/deep links
+1. Clone and install dependencies: `npm install`
+2. Create `.env.local` with required variables:
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+   - `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
+   - `GROQ_API_KEY` (if using Groq)
+3. Enable Calendar & Gmail APIs in Google Cloud and configure OAuth consent and redirect URIs.
+4. Run: `npm run dev` and open `http://localhost:3000`.
 
-## 📁 Project Structure
+Running and testing
 
-```
-├── actions/              # Server actions for secure API calls
-│   ├── google-calendar.ts # Calendar CRUD operations
-│   ├── google-email.ts    # Email operations with pagination
-│   └── user.actions.ts    # User authentication actions
-├── agent/                # AI agent configuration
-│   └── index.ts          # ToolLoopAgent setup with tools
-├── app/                  # Next.js App Router
-│   ├── (events)/         # Calendar events pages
-│   ├── api/              # API routes for auth/agent
-│   ├── login/            # Authentication page
-│   └── globals.css       # Global styles
-├── components/           # React components
-│   ├── ai-elements/      # AI chat UI components
-│   ├── chat/             # Main chat interface
-│   ├── emails/           # Email management UI
-│   ├── events/           # Calendar events UI
-│   └── ui/               # shadcn/ui component library
-├── hooks/                # Custom React hooks
-│   ├── use-calendar.ts   # Calendar data fetching
-│   ├── use-gmail.ts      # Email data fetching with pagination
-│   └── use-user.ts       # User authentication state
-├── lib/                  # Utility functions
-│   ├── google.ts         # Google API client setup
-│   └── utils.ts          # General utilities
-├── providers/            # React context providers
-│   ├── query-provider.tsx # TanStack Query setup
-│   └── theme-provider.tsx # Theme management
-├── tools/                # AI tool definitions
-│   ├── calender.tools.ts # Calendar agent tools
-│   ├── gmail.tools.ts    # Email agent tools
-│   └── index.ts          # Tool exports
-└── types/                # TypeScript definitions
-    ├── google-calendar.type.ts
-    ├── google-email.type.ts
-    └── user.type.ts
-```
+- Dev server: `npm run dev`
+- Build: `npm run build` → Start: `npm run start`
+- Lint: `npm run lint`
 
-## 🔧 Getting Started
+Agent & tool notes
 
-### Prerequisites
+- Agents use explicit tool names; tools perform server actions. Keep tool signatures stable to avoid mis-invocations.
+- Sensitive operations require approval UI: present a clear preview (event details or email content) and require user confirmation.
 
-- Node.js 18+
-- Google Cloud Console project with Calendar and Gmail APIs enabled
-- OAuth 2.0 credentials from Google
+Pagination & context
 
-### Installation
+- Email default page size: 10. Store Gmail page tokens per session to navigate pages reliably.
+- Calendar queries default to 10 items sorted by start time; tools can accept explicit limits.
 
-1. **Clone the repository:**
+Security and deployment
 
-   ```bash
-   git clone <repository-url>
-   cd cal
-   ```
+- Never expose OAuth tokens to the client. Server actions must perform all authenticated API calls.
+- Limit OAuth scopes to the minimum necessary. For production, register exact redirect URIs and verify consent screen compliance.
 
-2. **Install dependencies:**
+LLM usage guidance
 
-   ```bash
-   npm install
-   ```
+Troubleshooting quick tips
 
-3. **Environment Setup:**
-   Create a `.env.local` file:
+- "Tool execution failed": check server logs and ensure valid OAuth tokens are present for the user.
+- "Empty results" from calendar or gmail: verify API is enabled and the user granted necessary scopes.
 
-   ```env
-   # Google OAuth
-   GOOGLE_CLIENT_ID=your_google_client_id
-   GOOGLE_CLIENT_SECRET=your_google_client_secret
-
-   # NextAuth.js
-   NEXTAUTH_SECRET=your_nextauth_secret
-   NEXTAUTH_URL=http://localhost:3000
-
-   # AI API
-   GROQ_API_KEY=your_groq_api_key
-   ```
-
-4. **Google API Configuration:**
-
-   - Enable Calendar API and Gmail API in Google Cloud Console
-   - Set up OAuth consent screen
-   - Add `http://localhost:3000/api/auth/callback/google` to authorized redirect URIs
-
-5. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
-   Open [http://localhost:3000](http://localhost:3000)
-
-## 📧 Gmail Integration
-
-The Gmail integration provides secure server actions for listing, searching, and sending emails with pagination support. Agent tools enable natural language email management, while client hooks handle data fetching with real-time updates.
-
-## 📅 Calendar Integration
-
-Calendar integration supports viewing, creating, updating, and deleting events through server actions. Agent tools allow conversational event management, with deep linking to Google Calendar for direct access.
-
-## 🤖 AI Agent Configuration
-
-The AI agent uses ToolLoopAgent with integrated Gmail and Calendar tools. Sensitive operations require user approval through a secure approval flow.
-
-## 🎨 UI Components
-
-The UI features paginated email and event lists, with deep linking support. Components are built using shadcn/ui for a modern, responsive interface.
-
-## 🚀 Deployment
-
-### Vercel Deployment
-
-1. **Connect Repository:**
-
-   - Import project to Vercel
-   - Set build command: `npm run build`
-   - Set output directory: `.next`
-
-2. **Environment Variables:**
-
-   - Add all environment variables from `.env.local`
-   - Ensure `NEXTAUTH_URL` points to production domain
-
-3. **Build Settings:**
-   - Node.js version: 18.x
-   - Install command: `npm install`
-
-### Production Optimizations
-
-- Server actions run on Vercel serverless functions
-- Static assets served via CDN
-- API routes optimized for cold starts
-
-## 🔍 Development
-
-### Available Scripts
+Common developer commands
 
 ```bash
-npm run dev      # Start development server
-npm run build    # Build for production
-npm run start    # Start production server
-npm run lint     # Run ESLint
+npm install
+npm run dev
+npm run build
+npm run start
+npm run lint
 ```
 
-### Code Quality
+Passing context to LLMs
 
-- **TypeScript**: Strict type checking enabled
-- **ESLint**: Code linting with Next.js rules
-- **Prettier**: Code formatting via ESLint
+- Include `AGENT.md`, `CONVERSATION_README.md`, and `GAPPS.md` (these files) when constructing LLM prompts to provide tooling and integration context.
+- Keep each file focused: tool signatures, example usages, approval rules, and pagination behavior are most important.
 
-### Testing
+Where to look for implementation
 
-```bash
-# Run tests (when implemented)
-npm run test
-```
+- `agent/` for agent config
+- `tools/` for tool signatures and descriptions
 
-## 🤝 Contributing
+- `actions/` for server-side API calls
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Make changes and test thoroughly
-4. Commit changes: `git commit -m 'Add amazing feature'`
-5. Push to branch: `git push origin feature/amazing-feature`
-6. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- [Next.js](https://nextjs.org/) - The React framework
-- [shadcn/ui](https://ui.shadcn.com/) - Beautiful UI components
-- [AI SDK](https://sdk.vercel.ai/) - AI integration framework
-- [Google APIs](https://developers.google.com/apis) - Calendar and Gmail APIs
-
----
-
-Built with ❤️ using Next.js, TypeScript, and AI SDK v6
+License: MIT
+Next.js App ↔ AI Agent ↔ Google APIs

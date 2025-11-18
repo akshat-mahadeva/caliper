@@ -1,179 +1,99 @@
-# AI Agent Configuration
+# Agent — LLM-focused reference (expanded)
 
-This document details the AI agent implementation for the Cal productivity assistant, including tool definitions, approval flows, pagination support, and deep linking integration.
+Purpose: a concise but detailed reference for agent behavior, tools, approval flows, pagination, deep links, and error handling. Designed to be passed to language models as context.
 
-## Agent Overview
+Overview
 
-The application uses a ToolLoopAgent powered by AI SDK v6 and Groq API to provide conversational AI capabilities for managing Google Calendar and Gmail through natural language commands. The agent distinguishes between different types of event queries and handles pagination for large datasets.
+- Agent type: `ToolLoopAgent` (AI SDK v6), configured in `agent/index.ts`.
+- Typical run: user utterance → intent detection → tool selection → optional approval → server action execution → UI update.
+- Model examples: Groq variants (e.g., `groq/llama3-8b-8192`). Temperature and max tokens should be tuned per use-case.
 
-## Agent Configuration (`agent/index.ts`)
+Tools (summary)
 
-```typescript
-import { ToolLoopAgent } from "@copilotkit/runtime";
-import { calendarTools } from "@/tools/calender.tools";
-import { gmailTools } from "@/tools/gmail.tools";
+- Calendar tools (see `tools/calender.tools.ts`):
 
-export const agent = new ToolLoopAgent({
-  instructions: `You are a helpful productivity assistant...`,
-  tools: [...calendarTools, ...gmailTools],
-  model: "groq/llama3-8b-8192",
-  temperature: 0.7,
-  maxTokens: 1000,
-});
-```
+  - `getUpcomingEvents`: fetch future events; optional filters: calendarId, timeMin, maxResults
+  - `getAllEvents`: recent events including past (limited), useful for context/history
+  - `createEvent`: builds event object, supports attendees and reminders; requires approval
+  - `deleteEvent`: deletes by eventId; requires approval and confirmation
 
-## Tool Definitions
+- Gmail tools (see `tools/gmail.tools.ts`):
+  - `listEmails`: paginated list; returns message snippets, `webLink`, and thread ids
+  - `searchEmails`: accepts Gmail search query; returns matching threads/messages
+  - `sendEmail`: formats MIME, sends message; requires approval and preview
 
-### Calendar Tools (`tools/calender.tools.ts`)
+Approval Details
 
-- **`getUpcomingEvents`**: Retrieve only upcoming calendar events (future events)
-- **`getAllEvents`**: Retrieve recent calendar events (past events, limited to last 10)
-- **`createEvent`**: Create a new calendar event with approval flow
-- **`deleteEvent`**: Delete a calendar event with approval flow
+- Approval types: `createEvent`, `sendEmail`, `deleteEvent`.
+- Approval flow: agent prompts UI with action summary → user confirms or cancels → server action runs if approved.
+- UI must include a clear preview (event details or email body) and note possible side effects (notifications sent to attendees, email recipients).
 
-### Gmail Tools (`tools/gmail.tools.ts`)
+Pagination & State
 
-- **`listEmails`**: List recent emails with pagination support
-- **`searchEmails`**: Search emails using Gmail query syntax
-- **`sendEmail`**: Send a new email with approval flow
+- Email pagination: default page size 10. Use Gmail page tokens for next/previous pages.
+- Token cache: in-memory Map/LRU keyed by user/session to store page tokens between requests.
+- Calendar pagination: default limit is 10 events; clients may request larger limits, but agent should keep responses compact.
 
-## Approval System
+Deep Linking
 
-### Approval Flow Architecture
+- Calendar events include `htmlLink` (open in Google Calendar).
+- Gmail messages include `webLink` for direct navigation to the message in Gmail.
 
-```
-User Request → Agent Intent Detection → Tool Selection → Approval Check
-       ↓                                                    ↓
-   Approval Dialog ←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←← User Decision
-       ↓                                                    ↓
-   Tool Execution ←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←← Result Display
-```
+Error Handling Patterns
 
-### Approval Types
+- Retry policy: exponential backoff with up to 3 attempts for transient errors.
+- Failure types and messages:
+  - Authentication: instruct user to re-authenticate or check OAuth scopes.
+  - Rate limiting: indicate retry or slow-down; use backoff.
+  - Network: suggest retry and show cached data where appropriate.
+  - Validation: surface field-level errors (invalid emails, time ranges).
 
-- `createEvent`: Calendar event creation with attendee notifications
-- `sendEmail`: Email sending with content preview
-- `deleteEvent`: Event deletion with confirmation
+Security & Best Practices
 
-## Pagination Implementation
+- Only call sensitive APIs (send email, write events) from server-side actions protected by OAuth tokens.
+- Validate and sanitize user input passed to APIs.
+- Keep minimal OAuth scopes required for features.
 
-### Email Pagination
+Notes for LLM usage
 
-- **Page Size**: 10 emails per page
-- **Token Management**: Uses Gmail API page tokens for efficient pagination
-- **State Management**: Page tokens stored in memory with LRU cache
+- Use consistent tool names from `tools/` to allow reliable tool invocation.
+- Provide only necessary context to reduce token usage: tool signatures, approval flags, pagination hints, and deep links.
+- For long conversations, include recent events or emails as context up to token limits; otherwise rely on agent tools to fetch details.
 
-```typescript
-const pageTokenCache = new Map<string, string>();
+Reference locations
 
-export function getPageToken(page: number): string | undefined {
-  return pageTokenCache.get(`page-${page}`);
-}
+- `agent/` — agent setup
+- `tools/` — tool definitions
+- `actions/` — server action implementations
 
-export function setPageToken(page: number, token: string): void {
-  pageTokenCache.set(`page-${page + 1}`, token);
-}
-```
+Tool signatures (recommended brief forms)
 
-### Calendar Pagination
+- `getUpcomingEvents({calendarId?: string, timeMin?: string, limit?: number}) -> {events: Event[]}`
+- `getAllEvents({calendarId?: string, timeRange?: {from:string,to:string}, limit?: number}) -> {events: Event[]}`
+- `createEvent({calendarId:string, event: Partial<Event>}) -> {eventId:string, htmlLink?:string}`
+- `deleteEvent({calendarId:string, eventId:string}) -> {success:boolean}`
+- `listEmails({query?:string, pageSize?:number, pageToken?:string}) -> {messages: Message[], nextPageToken?:string}`
+- `searchEmails({query:string, maxResults?:number}) -> {messages: Message[]}`
+- `sendEmail({to:string[], cc?:string[], subject:string, body:string}) -> {messageId:string, threadId?:string}`
 
-- **Default Limit**: 10 events per request
-- **Time-based Filtering**: Upcoming vs. all events
-- **Sorting**: Events ordered by start time
+Example tool call (agent -> server action)
 
-## Deep Linking Integration
+1. Agent decides to call `createEvent` with parsed params.
+2. Agent prepares payload with ISO-8601 datetimes, attendees, and reminders.
+3. Agent requests approval UI with a short preview.
+4. On approval, server action `actions/google-calendar.createEvent` runs and returns confirmation.
 
-### Google Calendar Links
+Sample response shapes
 
-Events include `htmlLink` field for direct navigation: `https://calendar.google.com/calendar/event?eid=...`
+- Event: `{id, summary, start:{dateTime}, end:{dateTime}, attendees?:[], htmlLink?:string}`
+- Message snippet: `{id, threadId, snippet, subject, from, date, webLink}`
 
-### Gmail Links
+Diagnostics & Logging
 
-Emails include `webLink` field for direct navigation: `https://mail.google.com/mail/u/0/#inbox/{messageId}`
+- Log levels: `debug` for tool inputs/outputs (no tokens), `info` for approvals and executions, `error` for failures.
+- Include request IDs and user IDs in logs to trace execution across services.
 
-## UI Component Mappings
+Conventions for LLM Context
 
-### Calendar Components
-
-- `DisplayEventToolInterface`: Renders event lists with deep links
-- `AddEventToolInterface`: Event creation form with date/time pickers
-- `DeleteEventToolInterface`: Deletion confirmation with event preview
-
-### Email Components
-
-- `DisplayEmailToolInterface`: Email list with pagination controls
-- `SendEmailToolInterface`: Email composition with recipient validation
-- `SearchEmailToolInterface`: Search form with Gmail query syntax help
-
-## Error Handling & Resilience
-
-### API Error Handling
-
-```typescript
-export async function executeWithRetry<T>(
-  operation: () => Promise<T>,
-  maxRetries: number = 3
-): Promise<T> {
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (attempt === maxRetries) throw error;
-      // Exponential backoff
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.pow(2, attempt) * 1000)
-      );
-    }
-  }
-}
-```
-
-### User-Friendly Error Messages
-
-- **Authentication Errors**: Clear login prompts
-- **Rate Limiting**: Automatic retry with backoff
-- **Network Issues**: Offline detection and retry
-- **Validation Errors**: Specific field-level feedback
-
-## Performance Optimizations
-
-### Caching Strategy
-
-- **React Query**: Intelligent caching with stale-while-revalidate
-- **Background Updates**: Automatic refetch for real-time data
-- **Optimistic Updates**: Immediate UI feedback for actions
-
-### Lazy Loading
-
-Components loaded on demand to improve initial page load performance.
-
-## Testing Strategy
-
-### Unit Tests
-
-```typescript
-describe("getUpcomingEventsTool", () => {
-  it("should return only future events", async () => {
-    // Test implementation
-  });
-});
-```
-
-### Integration Tests
-
-- **End-to-End Flows**: Complete user journeys
-- **API Mocking**: Google API responses simulation
-- **Approval Flows**: User interaction simulation
-
-## Troubleshooting
-
-### Common Issues
-
-1. **"Tool execution failed"**: Check API credentials and permissions
-2. **Empty results**: Verify Gmail/Calendar API access
-3. **Approval stuck**: Check for modal overlay issues
-4. **Links not working**: Ensure proper OAuth scopes
-
-### Debug Mode
-
-Enable debug logging in development to track tool execution and API responses.
+- When passing this file to LLMs, prefer the Tool Signatures and Example Tool Call sections to enable deterministic tooling.
+- Avoid sending full user data; include only summaries or IDs and let tools fetch details as needed.

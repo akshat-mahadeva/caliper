@@ -1,242 +1,93 @@
-# Google Apps Integration
+# Google Apps Integration — Expanded LLM Reference
 
-This document outlines the integration of Google Calendar and Gmail APIs into the Cal productivity assistant, including pagination, deep linking, and secure server actions.
+Purpose: details required for Google Calendar and Gmail integration, including auth, server actions, pagination, deep links, and common troubleshooting. This file supplies LLM-friendly operational details.
 
-## Overview
+Authentication & Setup
 
-The application integrates with Google Workspace APIs to provide calendar and email management through an AI chat interface. Features include OAuth 2.0 authentication, pagination for large datasets, and deep linking for seamless user experience.
+- In Google Cloud Console: enable Calendar API and Gmail API for your project.
+- Create OAuth 2.0 credentials (type: Web application). Add redirect URI: `http://localhost:3000/api/auth/callback/google` (adjust for deployment).
+- Minimal scopes recommended: calendar.events, gmail.readonly, gmail.send, gmail.modify. Request only what features require.
 
-## Authentication Setup
+Environment variables (examples)
 
-### Google Cloud Console Configuration
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` — OAuth client credentials.
+- `NEXTAUTH_SECRET` and `NEXTAUTH_URL` — NextAuth configuration.
+- `GROQ_API_KEY` — API key used by the AI SDK (if applicable).
 
-1. **Create Project**: Go to [Google Cloud Console](https://console.cloud.google.com/) and create/select a project.
+Server Actions and Responsibilities
 
-2. **Enable APIs**:
+- `lib/google.ts` — initializes Google API clients and centralizes token refresh/management.
+- `actions/google-calendar.ts` — functions: `getEvents`, `getAllEvents`, `getEventById`, `createEvent`, `updateEvent`, `deleteEvent`, `freeBusy`.
+- `actions/google-email.ts` — functions: `listEmails` (paginated), `searchEmails`, `getEmailById`, `sendEmail` (MIME), `modifyMessageLabels`, `markAsRead`.
 
-   - Google Calendar API
-   - Gmail API
+Pagination and Token Management
 
-3. **Create OAuth 2.0 Credentials**:
+- Email pagination: default page size 10; use Gmail API page tokens for subsequent pages.
+- Maintain an in-memory (or session-backed) token cache keyed by user and page number; an LRU cache helps manage memory.
+- Example behavior: store token for page N after request; fetch token for page N+1 when user navigates.
 
-   - Go to "Credentials" → "Create Credentials" → "OAuth 2.0 Client IDs"
-   - Choose "Web application"
-   - Add redirect URIs: `http://localhost:3000/api/auth/callback/google` (dev) and production URL
+Deep Links and Navigation
 
-4. **Configure OAuth Consent Screen**:
-   - Add scopes: `calendar`, `calendar.readonly`, `gmail.readonly`, `gmail.send`, `gmail.modify`
+- Calendar events include an `htmlLink` — open directly in Google Calendar in user session.
+- Gmail messages include `webLink` to open messages in Gmail UI.
 
-### Environment Variables
+Frontend Integration
 
-Add to `.env.local`:
+- Use NextAuth.js to manage sign-in flow and OAuth exchange server-side.
+- Client fetches data via server actions (not directly using Google tokens).
+- TanStack Query is used to cache queries and perform background refreshes; invalidate caches after writes.
 
-```env
-GOOGLE_CLIENT_ID=your_client_id
-GOOGLE_CLIENT_SECRET=your_client_secret
-NEXTAUTH_SECRET=your_secret
-NEXTAUTH_URL=http://localhost:3000
-GROQ_API_KEY=your_groq_key
+Security & Best Practices
+
+- Never expose raw OAuth tokens to the browser. All sensitive calls must be server-side.
+- Validate and sanitize inputs (emails, time ranges) before sending to Google APIs.
+- Limit scopes and check consent screens in Google Cloud Console for deployed domains.
+
+API Quotas & Limits
+
+- Calendar and Gmail quotas vary; handle rate limits by retry+backoff and surface messages to users.
+
+Troubleshooting Checklist
+
+- Auth errors: verify OAuth credentials, redirect URIs, and requested scopes.
+- Empty results: check account access and API enablement.
+- Pagination issues: ensure page tokens are correctly stored and passed between calls.
+- Links not opening: confirm `htmlLink` / `webLink` presence.
+
+Notes for LLMs
+
+- When instructing agents, specify required params (calendar id, time range, page size) and indicate if approval is required.
+- Prefer server action names for deterministic behavior rather than free-form instructions that might be misinterpreted.
+
+Keep server action names and parameter formats stable to ensure predictable agent behavior.
+
+Environment validation (example)
+
 ```
-
-## Server Actions Architecture
-
-### Authentication Helper (`lib/google.ts`)
-
-Provides secure token management and Google API client initialization.
-
-```typescript
-export async function getAccessToken(): Promise<string> {
-  const session = await getServerSession(authOptions);
-  if (!session?.accessToken) throw new Error("No access token");
-  return session.accessToken as string;
-}
-
-export async function getGoogleClient(apiName: "calendar" | "gmail") {
-  const accessToken = await getAccessToken();
-  switch (apiName) {
-    case "calendar":
-      return google.calendar({ version: "v3", auth: accessToken });
-    case "gmail":
-      return google.gmail({ version: "v1", auth: accessToken });
-  }
-}
-```
-
-### Google Calendar Actions (`actions/google-calendar.ts`)
-
-- **`getEvents(upcomingOnly: boolean)`**: Retrieve events with filtering (upcoming/recent)
-- **`createEvent(eventData)`**: Create new events with attendees
-- **`deleteEvent(eventId)`**: Delete events
-
-### Gmail Actions (`actions/google-email.ts`)
-
-- **`listEmails(pageToken?)`**: Paginated email list (10 per page)
-- **`searchEmails(query, pageToken?)`**: Search emails with Gmail query syntax
-- **`sendEmail(emailData)`**: Send emails with MIME formatting
-
-## Pagination Implementation
-
-### Email Pagination Strategy
-
-- **Page Size**: 10 emails per page
-- **Token Management**: Uses Gmail API page tokens
-- **State Management**: Tokens cached in memory
-
-```typescript
-// lib/pagination.ts
-class PaginationManager {
-  private pageTokens = new Map<string, string>();
-  setPageToken(key: string, token: string): void {
-    this.pageTokens.set(key, token);
-  }
-  getPageToken(key: string): string | undefined {
-    return this.pageTokens.get(key);
-  }
+if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+	throw new Error('Missing Google OAuth credentials');
 }
 ```
 
-### Usage in Components
+Page token cache example (in-memory)
 
-```typescript
-export function useEmails(page: number = 1) {
-  return useQuery({
-    queryKey: ["emails", page],
-    queryFn: () => listEmails(getPageToken(page)),
-    staleTime: 5 * 60 * 1000,
-  });
+```ts
+const pageTokenCache = new Map<string, string>();
+export function setPageToken(userId: string, page: number, token?: string) {
+  if (!token) return;
+  pageTokenCache.set(`${userId}:page:${page}`, token);
+}
+export function getPageToken(userId: string, page: number) {
+  return pageTokenCache.get(`${userId}:page:${page}`);
 }
 ```
 
-## Deep Linking Integration
+Deployment notes
 
-### Calendar Event Links
+- For production, store page tokens in a small key-value store (Redis) instead of memory to support multiple instances and persistence.
+- Ensure OAuth redirect URIs are configured for the deployed domain and that the consent screen is approved for required scopes.
 
-Events include `htmlLink` for direct navigation: `https://calendar.google.com/calendar/event?eid=...`
+Common troubleshooting steps
 
-### Gmail Message Links
-
-Emails include `webLink` for direct navigation: `https://mail.google.com/mail/u/0/#inbox/{messageId}`
-
-## Frontend Integration
-
-### Authentication Flow
-
-Uses NextAuth.js with Google OAuth provider, requesting minimal scopes.
-
-### React Query Integration
-
-Provides caching, background updates, and optimistic UI updates.
-
-### Custom Hooks
-
-- **`useEvents(upcomingOnly)`**: Calendar data fetching
-- **`useEmails(page)`**: Email data with pagination
-- **`useCreateEvent()`**: Event creation with cache invalidation
-
-## Type Definitions
-
-### Calendar Types (`types/google-calendar.type.ts`)
-
-```typescript
-export interface CalendarEvent {
-  id: string;
-  summary: string;
-  start: EventDateTime;
-  end: EventDateTime;
-  htmlLink: string;
-  status: EventStatus;
-}
-
-export interface CreateEventData {
-  summary: string;
-  description?: string;
-  start: EventDateTime;
-  end: EventDateTime;
-  attendees?: Attendee[];
-}
-```
-
-### Email Types (`types/google-email.type.ts`)
-
-```typescript
-export interface Email {
-  id: string;
-  subject: string;
-  from: string;
-  date: string;
-  snippet: string;
-  webLink: string;
-}
-
-export interface PaginatedEmailResponse {
-  emails: Email[];
-  nextPageToken?: string;
-  hasMore: boolean;
-}
-```
-
-## Security Considerations
-
-- **Minimal OAuth Scopes**: Request only necessary permissions
-- **Server-Side API Calls**: All Google API interactions server-side
-- **Token Security**: Secure storage with NextAuth.js
-- **Input Validation**: Sanitize all inputs
-- **Error Sanitization**: Never expose internal errors
-
-## API Limits and Quotas
-
-### Google Calendar API
-
-- Daily: 1B requests
-- Per User: 10K/100s
-
-### Gmail API
-
-- Daily: 1B quota units
-- Per User: 250/s
-
-## Testing Strategy
-
-### Unit Tests
-
-- Test server actions with mock data
-- Verify error handling
-
-### Integration Tests
-
-- Test complete user flows
-- Verify pagination and deep linking
-
-## Troubleshooting Guide
-
-### Authentication Issues
-
-- Check OAuth consent screen and redirect URIs
-- Verify scopes are granted
-
-### API Errors
-
-- Check API enablement in Google Cloud Console
-- Verify permissions and quotas
-
-### Common Issues
-
-- Deep links: Ensure htmlLink/webLink fields returned
-- Pagination: Check token storage
-- Updates: Verify React Query config
-
-## Performance Optimization
-
-- Query caching with React Query
-- Background refresh with refetchInterval
-- Lazy loading of components
-- Optimistic updates for better UX
-- **Request Batching**: Combine multiple API calls when possible
-
-## Future Enhancements
-
-- **Push Notifications**: Real-time updates via Google Pub/Sub
-- **Multi-Calendar Support**: Handle multiple Google calendars
-- **Advanced Search**: Natural language email search
-- **Bulk Operations**: Handle multiple items simultaneously
-- **Offline Support**: Queue operations for when connection returns
+- Recreate OAuth credentials and update environment variables when moving domains.
+- Use Google Cloud Console logs to inspect API access issues and quota usage.
