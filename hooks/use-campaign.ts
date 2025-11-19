@@ -42,8 +42,7 @@ export function useCampaigns(params?: {
       }));
       return { items, nextCursor: res.nextCursor };
     },
-    staleTime: 1000 * 60 * 2,
-    refetchInterval: 1000 * 60 * 2,
+    staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: true,
   });
 }
@@ -77,7 +76,7 @@ export function useCreateCampaign() {
       } as Campaign;
     },
     onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ["campaigns"] });
+      qc.invalidateQueries({ queryKey: ["campaigns"], exact: false });
       qc.setQueryData(["campaign", data.id], data);
     },
   });
@@ -140,7 +139,7 @@ export function useUpdateCampaign() {
         qc.setQueryData(["campaign", variables.id], context.previousItem);
     },
     onSettled: (_data, _err, variables) => {
-      qc.invalidateQueries({ queryKey: ["campaigns"] });
+      qc.invalidateQueries({ queryKey: ["campaigns"], exact: false });
       qc.invalidateQueries({ queryKey: ["campaign", variables.id] });
     },
   });
@@ -178,7 +177,7 @@ export function useDeleteCampaign() {
       if (context?.previous) qc.setQueryData(["campaigns"], context.previous);
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["campaigns"] });
+      qc.invalidateQueries({ queryKey: ["campaigns"], exact: false });
     },
   });
 }

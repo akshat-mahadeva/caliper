@@ -10,12 +10,158 @@ import { prisma } from "@/lib/db";
 // TOKEN MANAGEMENT
 // ============================================
 
-/** helper: read access token from cookie */
+/**
+ * Refresh the access token using the refresh token
+ */
+async function refreshAccessToken(refreshToken: string) {
+  try {
+    const body = new URLSearchParams({
+      client_id: process.env.GOOGLE_CLIENT_ID!,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    });
+
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+
+    if (!response.ok) {
+      console.error("Failed to refresh token:", await response.text());
+      return null;
+    }
+
+    const tokens = await response.json();
+    return {
+      accessToken: tokens.access_token,
+      expiresIn: tokens.expires_in,
+    };
+  } catch (error) {
+    console.error("Error refreshing token:", error);
+    return null;
+  }
+}
+
+/** helper: read access token from cookie and validate/refresh if needed */
 export async function getAccessToken() {
   const cookieStore = await cookies();
-  const token = cookieStore.get("google_access_token")?.value;
-  if (!token) return redirect("/login");
-  return token;
+  let token = cookieStore.get("google_access_token")?.value;
+
+  if (!token) {
+    console.error("No access token in cookies");
+    redirect("/login");
+  }
+
+  // Try to get the current user to check token expiry
+  try {
+    const profile = await fetch(
+      "https://www.googleapis.com/oauth2/v2/userinfo",
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      }
+    );
+
+    // If token is valid, check expiry from database
+    if (profile.ok) {
+      const userData = await profile.json();
+      const user = await prisma.user.findUnique({
+        where: { email: userData.email },
+        select: { tokenExpiry: true, refreshToken: true, email: true },
+      });
+
+      // Check if token is about to expire (within 5 minutes)
+      if (
+        user?.tokenExpiry &&
+        user.tokenExpiry < new Date(Date.now() + 5 * 60 * 1000)
+      ) {
+        console.log("Token expiring soon, refreshing...");
+
+        if (user.refreshToken) {
+          const refreshed = await refreshAccessToken(user.refreshToken);
+
+          if (refreshed) {
+            // Update database
+            const expiryDate = new Date(
+              Date.now() + refreshed.expiresIn * 1000
+            );
+            await prisma.user.update({
+              where: { email: user.email },
+              data: {
+                accessToken: refreshed.accessToken,
+                tokenExpiry: expiryDate,
+              },
+            });
+
+            // Update cookie
+            cookieStore.set("google_access_token", refreshed.accessToken, {
+              httpOnly: true,
+              secure: process.env.NODE_ENV === "production",
+              path: "/",
+              expires: expiryDate,
+            });
+
+            token = refreshed.accessToken;
+          } else {
+            console.error("Failed to refresh token");
+            redirect("/login");
+          }
+        }
+      }
+
+      return token;
+    }
+
+    // Token is invalid (401), try to refresh
+    console.log("Access token invalid, attempting to refresh...");
+    const refreshToken = cookieStore.get("google_refresh_token")?.value;
+
+    if (!refreshToken) {
+      console.error("No refresh token available");
+      redirect("/login");
+    }
+
+    const refreshed = await refreshAccessToken(refreshToken);
+
+    if (!refreshed) {
+      console.error("Failed to refresh token");
+      redirect("/login");
+    }
+
+    // Update database - find user by refresh token or existing access token
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [{ refreshToken: refreshToken }, { accessToken: token }],
+      },
+    });
+
+    if (user) {
+      const expiryDate = new Date(Date.now() + refreshed.expiresIn * 1000);
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          accessToken: refreshed.accessToken,
+          tokenExpiry: expiryDate,
+        },
+      });
+    }
+
+    // Update cookie
+    const expiryDate = new Date(Date.now() + refreshed.expiresIn * 1000);
+    cookieStore.set("google_access_token", refreshed.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      expires: expiryDate,
+    });
+
+    return refreshed.accessToken;
+  } catch (error) {
+    console.error("Error validating/refreshing token:", error);
+    redirect("/login");
+  }
 }
 
 /** helper: fetch profile for organizer email */
@@ -25,7 +171,10 @@ export async function getProfileFromToken(): Promise<UserProfile> {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
-  if (!res.ok) throw new Error("Failed to fetch profile");
+  if (!res.ok) {
+    console.error("Failed to fetch profile:", await res.text());
+    redirect("/login");
+  }
   return res.json(); // contains .email, .name, .picture
 }
 

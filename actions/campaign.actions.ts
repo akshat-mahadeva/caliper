@@ -25,7 +25,6 @@ export async function createCampaign(input: CreateCampaignInput) {
   const campaign = await prisma.campaign.create({
     data: {
       ownerId: input.ownerId,
-      userId: input.ownerId,
       type: input.type ?? "chat",
       name: input.name,
       poolSize: input.poolSize ?? 0,

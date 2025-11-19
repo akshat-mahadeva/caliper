@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import {
   Card,
   CardHeader,
@@ -8,57 +8,80 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableHeader,
-  TableRow,
-  TableHead,
-  TableBody,
-  TableCell,
-} from "@/components/ui/table";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationPrevious,
-  PaginationNext,
-} from "@/components/ui/pagination";
+import { DataTable } from "@/components/ui/data-table";
+import { Badge } from "@/components/ui/badge";
 import { useCampaigns } from "@/hooks/use-campaign";
 import { useUser } from "@/hooks/use-user";
 import CreateCampaignForm from "./CreateCampaignForm";
 
 export default function ListCampaignsComponent() {
   const { user, loading } = useUser();
-  // UserProfile doesn't include an internal id in this project; use email as owner key if available
-  const userId = user?.email;
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [history, setHistory] = useState<(string | null)[]>([]);
+  const userId = user?.id;
 
   const { data, isLoading, error } = useCampaigns({
     userId,
-    limit: 10,
-    cursor,
+    limit: 100, // Load all campaigns for client-side pagination
   });
 
   const items = data?.items ?? [];
-  const nextCursor = data?.nextCursor ?? null;
 
-  const hasPrevious = history.length > 0;
-  const hasNext = !!nextCursor;
-
-  const handlePrevious = () => {
-    if (history.length === 0) return;
-    const h = [...history];
-    const prev = h.pop() ?? null;
-    setHistory(h);
-    setCursor(prev);
+  // Format date consistently
+  const formatDate = (iso?: string) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${day}/${m}/${y}`;
   };
 
-  const handleNext = () => {
-    if (!nextCursor) return;
-    setHistory((h) => [...h, cursor]);
-    setCursor(nextCursor);
-  };
+  // Define columns for the DataTable
+  const campaignColumns = [
+    { key: "name", header: "Campaign Name" },
+    {
+      key: "campaignType",
+      header: "Type",
+      render: (value: unknown): React.ReactNode => (
+        <Badge variant="secondary">{String(value).replace("_", " ")}</Badge>
+      ),
+    },
+    {
+      key: "poolSize",
+      header: "Pool Size",
+      render: (value: unknown): React.ReactNode =>
+        typeof value === "number"
+          ? value.toLocaleString()
+          : String(value || "0"),
+    },
+    {
+      key: "endDay",
+      header: "Duration",
+      render: (value: unknown): React.ReactNode =>
+        `${value} day${typeof value === "number" && value !== 1 ? "s" : ""}`,
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (value: unknown): React.ReactNode => {
+        let variant: "default" | "secondary" | "outline" = "default";
+        if (value === "active") variant = "default";
+        if (value === "paused") variant = "secondary";
+        if (value === "completed") variant = "outline";
+        return (
+          <Badge variant={variant}>
+            {typeof value === "string"
+              ? value.charAt(0).toUpperCase() + value.slice(1)
+              : String(value)}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: "createdAt",
+      header: "Created",
+      render: (value: unknown): React.ReactNode => formatDate(String(value)),
+    },
+  ];
 
   return (
     <Card>
@@ -83,62 +106,16 @@ export default function ListCampaignsComponent() {
           </div>
         ) : items.length === 0 ? (
           <div className="p-6 text-center text-sm text-muted-foreground">
-            No campaigns found.
+            No campaigns found. Create your first campaign to get started!
           </div>
         ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Pool</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Created</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.name}</TableCell>
-                    <TableCell>{c.campaignType}</TableCell>
-                    <TableCell>{c.poolSize}</TableCell>
-                    <TableCell>{c.status}</TableCell>
-                    <TableCell className="text-right">
-                      {new Date(c.createdAt).toLocaleString()}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-
-            <div className="p-4">
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      onClick={handlePrevious}
-                      className={
-                        !hasPrevious
-                          ? "pointer-events-none opacity-50"
-                          : "cursor-pointer"
-                      }
-                    />
-                  </PaginationItem>
-                  <PaginationItem>
-                    <PaginationNext
-                      onClick={handleNext}
-                      className={
-                        !hasNext
-                          ? "pointer-events-none opacity-50"
-                          : "cursor-pointer"
-                      }
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            </div>
-          </>
+          <div className="p-5">
+            <DataTable
+              data={items as unknown as Record<string, unknown>[]}
+              columns={campaignColumns}
+              pageSize={10}
+            />
+          </div>
         )}
       </CardContent>
     </Card>

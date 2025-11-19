@@ -74,7 +74,7 @@ export async function GET(req: Request) {
     }
 
     // Calculate expiration date from expires_in
-    const expiresInMs = tokens.expires_in * 3000; // seconds → ms
+    const expiresInMs = tokens.expires_in * 1000; // seconds → ms
     const expiryDate = new Date(Date.now() + expiresInMs);
 
     // Set cookies
