@@ -3,10 +3,11 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useConversation } from "@elevenlabs/react";
 import { Button } from "@/components/ui/button";
+import { createEvent } from "@/actions/google-calendar";
 
 // Define proper types for tool parameters
 interface ToolParams {
-  [key: string]: unknown;
+  [key: string]: string;
 }
 
 // Update the message structure to match actual ElevenLabs format
@@ -85,32 +86,21 @@ export default function ConversationAgent() {
       bookMeetings: async (params: ToolParams) => {
         console.log("client tool bookMeetings params:", params);
         try {
-          // Generate start and end times dynamically
-          const start = params.start; // current time
-          const end = params.end;
-
-          const payload = {
-            ...params,
-            start: start,
-            end: end,
-          };
-
-          const res = await fetch("/api/tools/book_meeting", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
+          const res = await createEvent({
+            summary: params.summary,
+            description: params.description,
+            start: params.start,
+            end: params.end,
+            attendees: params.attendees as unknown as string[],
           });
 
-          if (!res.ok) {
-            throw new Error(`HTTP error! status: ${res.status}`);
+          if (!res.success) {
+            throw new Error(`HTTP error! status: ${res.error}`);
           }
-
-          const result = await res.json();
-          console.log("bookMeetings result:", result);
-          return result;
+          return JSON.stringify(res);
         } catch (error) {
           console.error("bookMeetings error:", error);
-          return { error: String(error) };
+          return JSON.stringify({ error: String(error) });
         }
       },
       getCurrentDatatime: async () => {
