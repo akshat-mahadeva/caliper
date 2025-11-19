@@ -10,7 +10,7 @@ Core features
 
 Tech stack
 
-- Framework: Next.js 14 (App Router) + TypeScript
+- Framework: Next.js 16 (App Router) + TypeScript
 - UI: shadcn/ui + Tailwind CSS
 - State & Caching: TanStack Query
 - AI: AI SDK v6 + Groq models via `ToolLoopAgent`

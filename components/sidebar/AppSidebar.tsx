@@ -12,7 +12,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import UserDialog from "../user/UserDialog";
-import { Bot, Calendar, Home, Inbox } from "lucide-react";
+import { Calendar, Clock, Home } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 
@@ -23,19 +23,14 @@ const items = [
     icon: Home,
   },
   {
-    title: "Inbox",
-    url: "/inbox",
-    icon: Inbox,
+    title: "Productivity",
+    url: "/productivity",
+    icon: Clock,
   },
   {
-    title: "Calendar",
-    url: "/calendar",
+    title: "Campaigns",
+    url: "/campaigns",
     icon: Calendar,
-  },
-  {
-    title: "Onboarding",
-    url: "/onboarding",
-    icon: Bot,
   },
 ];
 export default function AppSidebar() {

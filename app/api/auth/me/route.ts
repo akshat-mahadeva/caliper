@@ -1,6 +1,7 @@
 // app/api/auth/me/route.ts
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/actions/user.actions";
 
 export async function GET() {
   const cookieStore = await cookies();
@@ -9,25 +10,21 @@ export async function GET() {
   if (!token) return NextResponse.json({ loggedIn: false });
 
   try {
-    // Fetch user profile from Google
-    const res = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
-      headers: {
-        Authorization: `Bearer ${token.value}`,
-      },
-    });
+    // Get user from database (includes Google profile info)
+    const user = await getCurrentUser();
 
-    if (!res.ok) {
-      console.error("Failed to fetch user info:", await res.text());
-      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const data = await res.json();
-
-    // Return basic profile info
+    // Return user info from database
     return NextResponse.json({
-      name: data.name,
-      email: data.email,
-      picture: data.picture,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      picture: user.image,
+      timezone: user.timezone,
+      lastLoginAt: user.lastLoginAt,
     });
   } catch (err) {
     console.error("Error fetching user:", err);

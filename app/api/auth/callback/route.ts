@@ -1,6 +1,7 @@
 // app/api/auth/callback/route.ts
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { upsertUserFromGoogle } from "@/actions/user.actions";
 
 export async function GET(req: Request) {
   try {
@@ -39,6 +40,39 @@ export async function GET(req: Request) {
       );
     }
 
+    // Fetch user profile from Google
+    const profileRes = await fetch(
+      "https://www.googleapis.com/oauth2/v2/userinfo",
+      {
+        headers: { Authorization: `Bearer ${tokens.access_token}` },
+      }
+    );
+
+    if (!profileRes.ok) {
+      console.error("Failed to fetch user profile");
+      return NextResponse.redirect(
+        new URL("/login?error=profile_fetch_failed", req.url)
+      );
+    }
+
+    const profile = await profileRes.json();
+
+    // Save/update user in database
+    try {
+      await upsertUserFromGoogle({
+        email: profile.email,
+        name: profile.name,
+        picture: profile.picture,
+        googleId: profile.id,
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        expiresIn: tokens.expires_in,
+      });
+    } catch (dbError) {
+      console.error("Failed to save user to database:", dbError);
+      // Continue anyway - we still want to set cookies and let user in
+    }
+
     // Calculate expiration date from expires_in
     const expiresInMs = tokens.expires_in * 1000; // seconds → ms
     const expiryDate = new Date(Date.now() + expiresInMs);
@@ -51,6 +85,15 @@ export async function GET(req: Request) {
       path: "/",
       expires: expiryDate, // <-- cookie expires when token does
     });
+
+    if (tokens.refresh_token) {
+      cookieStore.set("google_refresh_token", tokens.refresh_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365, // 1 year
+      });
+    }
 
     // Redirect to dashboard
     return NextResponse.redirect(new URL("/", req.url));
