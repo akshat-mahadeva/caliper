@@ -113,29 +113,12 @@ export default function ConversationAgent() {
           return { error: String(error) };
         }
       },
-
-      fetchEmails: async (params: ToolParams) => {
-        console.log("client tool fetchEmails params:", params);
-        try {
-          const res = await fetch("/api/tools/fetch_emails", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              maxResults: (params?.maxResults as number) ?? 5,
-            }),
-          });
-
-          if (!res.ok) {
-            throw new Error(`HTTP error! status: ${res.status}`);
-          }
-
-          const result = await res.json();
-          console.log("fetchEmails result:", result);
-          return result;
-        } catch (error) {
-          console.error("fetchEmails error:", error);
-          return { error: String(error) };
-        }
+      getCurrentDatatime: async () => {
+        const now = new Date();
+        return now.toISOString();
+      },
+      getCampaignOwner: async () => {
+        return "example@gmail.com";
       },
     },
   });
