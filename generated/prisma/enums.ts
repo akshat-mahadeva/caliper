@@ -9,7 +9,11 @@
 * 🟢 You can import this file directly.
 */
 
+export const CampaignType = {
+  BOOK_MEETING: 'BOOK_MEETING',
+  GETTING_SIGNED_UP: 'GETTING_SIGNED_UP',
+  PROMOTIONS: 'PROMOTIONS',
+  CONVERSION_SALES: 'CONVERSION_SALES'
+} as const
 
-
-// This file is empty because there are no enums in the schema.
-export {}
+export type CampaignType = (typeof CampaignType)[keyof typeof CampaignType]

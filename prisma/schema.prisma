@@ -32,10 +32,93 @@ model User {
   refreshToken String?   @db.Text
   tokenExpiry  DateTime?
 
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
   lastLoginAt DateTime?
+  campaigns   Campaign[]
 
   @@index([email])
   @@index([googleId])
+}
+
+model Campaign {
+  id             String       @id @default(cuid())
+  ownerId        String
+  type           String // "voice", "chat", etc. (for now you’ll use "voice")
+  name           String
+  poolSize       Int
+  aiInstructions String // system prompt + agent instruction
+  productDetails String // product/service details user provided
+  endDay         Int // 1 or 7
+  campaignType   CampaignType
+
+  publicId String @unique // short id for shareable link (ex: caliper.to/c/abc123)
+  status   String @default("active") // active, paused, completed
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  leads    Lead[]
+  meetings Meeting[]
+  sessions Session[]
+  user     User?     @relation(fields: [userId], references: [id])
+  userId   String?
+}
+
+enum CampaignType {
+  BOOK_MEETING
+  GETTING_SIGNED_UP
+  PROMOTIONS
+  CONVERSION_SALES
+}
+
+model Lead {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+
+  name  String?
+  email String?
+  phone String?
+
+  priorityScore Int    @default(0) // based on interest, signals, conversation quality
+  status        String @default("new") // new, scheduled, converted, archived
+
+  createdAt DateTime  @default(now())
+  meetings  Meeting[]
+  sessions  Session[]
+}
+
+model Meeting {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id])
+
+  startTime     DateTime
+  endTime       DateTime
+  googleEventId String? // returned by Google Calendar
+
+  createdAt DateTime @default(now())
+}
+
+model Session {
+  id String @id @default(cuid())
+
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id])
+
+  device      String? // desktop, mobile, tablet (parsed client side)
+  userAgent   String?
+  referrer    String?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+
+  createdAt DateTime @default(now())
 }

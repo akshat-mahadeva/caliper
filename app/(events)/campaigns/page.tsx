@@ -1,7 +1,8 @@
+import CampaignDashboard from "@/components/campaign/CampaignDashboard";
 import React from "react";
 
 const page = () => {
-  return <div></div>;
+  return <CampaignDashboard />;
 };
 
 export default page;

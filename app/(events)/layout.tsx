@@ -9,7 +9,7 @@ const EventsLayout = async ({ children }: { children: React.ReactNode }) => {
   const token = await getAccessToken();
 
   if (!token) {
-    redirect("/login");
+    return redirect("/login");
   }
 
   return (
