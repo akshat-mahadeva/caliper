@@ -1,0 +1,531 @@
+"use server";
+
+import { prisma } from "@/lib/db";
+import { google } from "googleapis";
+import { PublicCampaignData, LeadCaptureData } from "@/types/public.types";
+import { calculateLeadPriority } from "@/lib/lead-scoring";
+import { CampaignType } from "@/types/campaign.type";
+
+// Fetch campaign by publicId (safe for anonymous access)
+export async function getCampaignByPublicId(
+  publicId: string
+): Promise<PublicCampaignData | null> {
+  try {
+    const campaign = await prisma.campaign.findUnique({
+      where: { publicId, status: "active" },
+      select: {
+        publicId: true,
+        name: true,
+        campaignType: true,
+        customGreeting: true,
+        productDetails: true,
+        productLink: true,
+        brandColor: true,
+        logoUrl: true,
+        aiInstructions: true,
+      },
+    });
+
+    if (!campaign) return null;
+
+    return {
+      publicId: campaign.publicId,
+      name: campaign.name,
+      campaignType: campaign.campaignType as CampaignType,
+      customGreeting: campaign.customGreeting,
+      productDetails: campaign.productDetails,
+      productLink: campaign.productLink,
+      brandColor: campaign.brandColor,
+      logoUrl: campaign.logoUrl,
+      aiInstructions: campaign.aiInstructions,
+    };
+  } catch (error) {
+    console.error("Error fetching campaign:", error);
+    return null;
+  }
+}
+
+// Get campaign owner's Google tokens (internal use only)
+export async function getCampaignOwnerTokens(campaignId: string) {
+  try {
+    const campaign = await prisma.campaign.findUnique({
+      where: { id: campaignId },
+      include: {
+        user: {
+          select: {
+            accessToken: true,
+            refreshToken: true,
+            tokenExpiry: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    if (!campaign?.user) return null;
+
+    const { accessToken, refreshToken, tokenExpiry, email } = campaign.user;
+    return { accessToken, refreshToken, tokenExpiry, email };
+  } catch (error) {
+    console.error("Error fetching owner tokens:", error);
+    return null;
+  }
+}
+
+// Check owner's calendar availability
+export async function checkOwnerAvailability(
+  campaignId: string,
+  startDate: string,
+  endDate: string
+) {
+  try {
+    const tokens = await getCampaignOwnerTokens(campaignId);
+    if (!tokens) return { success: false, message: "Owner tokens not found" };
+
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET
+    );
+
+    oauth2Client.setCredentials({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+    });
+
+    const calendar = google.calendar({ version: "v3", auth: oauth2Client });
+
+    const response = await calendar.events.list({
+      calendarId: "primary",
+      timeMin: new Date(startDate).toISOString(),
+      timeMax: new Date(endDate).toISOString(),
+      singleEvents: true,
+      orderBy: "startTime",
+    });
+
+    const busySlots = response.data.items || [];
+    return {
+      success: true,
+      message: "Availability checked",
+      data: { busySlots, available: busySlots.length === 0 },
+    };
+  } catch (error) {
+    console.error("Error checking availability:", error);
+    const message =
+      error instanceof Error ? error.message : "Failed to check availability";
+    return { success: false, message };
+  }
+}
+
+// Book meeting using owner's calendar
+export async function bookMeetingForCampaign(
+  campaignId: string,
+  leadId: string,
+  meetingData: {
+    title: string;
+    startTime: string;
+    endTime: string;
+    attendeeEmail: string;
+    description?: string;
+  }
+) {
+  try {
+    const tokens = await getCampaignOwnerTokens(campaignId);
+    if (!tokens) return { success: false, message: "Owner tokens not found" };
+
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET
+    );
+
+    oauth2Client.setCredentials({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+    });
+
+    const calendar = google.calendar({ version: "v3", auth: oauth2Client });
+
+    const event = await calendar.events.insert({
+      calendarId: "primary",
+      conferenceDataVersion: 1,
+      sendUpdates: "all",
+      requestBody: {
+        summary: meetingData.title,
+        description: meetingData.description,
+        start: {
+          dateTime: new Date(meetingData.startTime).toISOString(),
+          timeZone: "Asia/Kolkata",
+        },
+        end: {
+          dateTime: new Date(meetingData.endTime).toISOString(),
+          timeZone: "Asia/Kolkata",
+        },
+        attendees: [{ email: meetingData.attendeeEmail }],
+        conferenceData: {
+          createRequest: { requestId: `${campaignId}-${Date.now()}` },
+        },
+      },
+    });
+
+    // Store meeting in database
+    const meeting = await prisma.meeting.create({
+      data: {
+        campaignId,
+        leadId,
+        startTime: new Date(meetingData.startTime),
+        endTime: new Date(meetingData.endTime),
+        googleEventId: event.data.id || "",
+      },
+    });
+
+    console.log("Meeting created:", {
+      meetingId: meeting.id,
+      googleEventId: event.data.id,
+      meetLink: event.data.hangoutLink,
+      htmlLink: event.data.htmlLink,
+    });
+
+    console.log("Full event data:", JSON.stringify(event.data, null, 2));
+
+    // Send manual email confirmation to attendee
+    try {
+      const formatDateTime = (isoString: string) => {
+        const date = new Date(isoString);
+        return new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata",
+          dateStyle: "full",
+          timeStyle: "short",
+        }).format(date);
+      };
+
+      const emailSubject = `Meeting Confirmed: ${meetingData.title}`;
+      const emailBody = `
+Hello,
+
+Your meeting has been confirmed!
+
+Meeting Details:
+• Title: ${meetingData.title}
+${
+  meetingData.description ? `• Description: ${meetingData.description}\n` : ""
+}• Start Time: ${formatDateTime(meetingData.startTime)}
+• End Time: ${formatDateTime(meetingData.endTime)}
+• Google Meet Link: ${event.data.hangoutLink || "Will be shared shortly"}
+• Calendar Event: ${
+        event.data.htmlLink ||
+        `https://calendar.google.com/calendar/r/eventedit/${event.data.id}`
+      }
+
+You should also receive a calendar invitation from Google Calendar.
+
+Looking forward to meeting with you!
+
+Best regards
+      `.trim();
+
+      await sendEmailFromOwner(
+        campaignId,
+        meetingData.attendeeEmail,
+        emailSubject,
+        emailBody
+      );
+
+      console.log("Confirmation email sent to:", meetingData.attendeeEmail);
+    } catch (emailError) {
+      console.error("Failed to send confirmation email:", emailError);
+      // Don't fail the whole operation if email fails
+    }
+
+    return {
+      success: true,
+      message: "Meeting booked successfully",
+      data: {
+        meetLink: event.data.hangoutLink,
+        eventId: event.data.id,
+        htmlLink: event.data.htmlLink,
+        meetingId: meeting.id,
+      },
+    };
+  } catch (error) {
+    console.error("Error booking meeting:", error);
+    const message =
+      error instanceof Error ? error.message : "Failed to book meeting";
+    return { success: false, message };
+  }
+}
+
+// Reschedule an existing meeting
+export async function rescheduleMeetingForCampaign(
+  campaignId: string,
+  googleEventId: string,
+  newStartTime: string,
+  newEndTime: string
+) {
+  try {
+    const tokens = await getCampaignOwnerTokens(campaignId);
+    if (!tokens) return { success: false, message: "Owner tokens not found" };
+
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET
+    );
+
+    oauth2Client.setCredentials({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+    });
+
+    const calendar = google.calendar({ version: "v3", auth: oauth2Client });
+
+    // Update the event in Google Calendar
+    const event = await calendar.events.patch({
+      calendarId: "primary",
+      eventId: googleEventId,
+      sendUpdates: "all",
+      requestBody: {
+        start: {
+          dateTime: new Date(newStartTime).toISOString(),
+          timeZone: "Asia/Kolkata",
+        },
+        end: {
+          dateTime: new Date(newEndTime).toISOString(),
+          timeZone: "Asia/Kolkata",
+        },
+      },
+    });
+
+    // Update meeting in database and get meeting details
+    const meeting = await prisma.meeting.findFirst({
+      where: { googleEventId },
+      include: { lead: true },
+    });
+
+    if (meeting && meeting.lead?.email) {
+      await prisma.meeting.updateMany({
+        where: { googleEventId },
+        data: {
+          startTime: new Date(newStartTime),
+          endTime: new Date(newEndTime),
+        },
+      });
+
+      // Send reschedule confirmation email to the attendee
+      try {
+        const formatDateTime = (isoString: string) => {
+          const date = new Date(isoString);
+          return new Intl.DateTimeFormat("en-IN", {
+            timeZone: "Asia/Kolkata",
+            dateStyle: "full",
+            timeStyle: "short",
+          }).format(date);
+        };
+
+        const emailSubject = `Meeting Rescheduled: ${
+          event.data.summary || "Your Meeting"
+        }`;
+        const emailBody = `
+Hello,
+
+Your meeting has been rescheduled to a new time.
+
+Updated Meeting Details:
+• Title: ${event.data.summary || "Your Meeting"}
+• New Start Time: ${formatDateTime(newStartTime)}
+• New End Time: ${formatDateTime(newEndTime)}
+• Google Meet Link: ${event.data.hangoutLink || "Will be shared shortly"}
+• Calendar Event: ${event.data.htmlLink}
+
+You should also receive an updated calendar invitation from Google Calendar.
+
+Looking forward to meeting with you at the new time!
+
+Best regards
+        `.trim();
+
+        await sendEmailFromOwner(
+          campaignId,
+          meeting.lead.email,
+          emailSubject,
+          emailBody
+        );
+
+        console.log(
+          "Reschedule confirmation email sent to:",
+          meeting.lead.email
+        );
+      } catch (emailError) {
+        console.error(
+          "Failed to send reschedule confirmation email:",
+          emailError
+        );
+        // Don't fail the whole operation if email fails
+      }
+    }
+
+    console.log("Meeting rescheduled:", {
+      googleEventId,
+      newStartTime,
+      newEndTime,
+      htmlLink: event.data.htmlLink,
+    });
+
+    return {
+      success: true,
+      message: "Meeting rescheduled successfully",
+      data: {
+        meetLink: event.data.hangoutLink,
+        eventId: event.data.id,
+        htmlLink: event.data.htmlLink,
+      },
+    };
+  } catch (error) {
+    console.error("Error rescheduling meeting:", error);
+    const message =
+      error instanceof Error ? error.message : "Failed to reschedule meeting";
+    return { success: false, message };
+  }
+}
+
+// Capture lead for session
+export async function captureLeadForSession(
+  sessionId: string,
+  campaignId: string,
+  leadData: LeadCaptureData
+) {
+  try {
+    // Check if lead already exists for this session
+    const existingSession = await prisma.session.findUnique({
+      where: { id: sessionId },
+      include: { lead: true },
+    });
+
+    if (existingSession?.lead) {
+      // Update existing lead
+      const updatedLead = await prisma.lead.update({
+        where: { id: existingSession.leadId! },
+        data: {
+          name: leadData.name || existingSession.lead.name,
+          email: leadData.email || existingSession.lead.email,
+          phone: leadData.phone || existingSession.lead.phone,
+        },
+      });
+
+      return {
+        success: true,
+        message: "Lead updated",
+        data: { leadId: updatedLead.id },
+      };
+    }
+
+    // Create new lead with initial priority score of 50
+    const lead = await prisma.lead.create({
+      data: {
+        campaignId,
+        name: leadData.name,
+        email: leadData.email,
+        phone: leadData.phone,
+        priorityScore: 50,
+        status: "new",
+      },
+    });
+
+    // Link lead to session
+    await prisma.session.update({
+      where: { id: sessionId },
+      data: { leadId: lead.id },
+    });
+
+    return {
+      success: true,
+      message: "Lead captured successfully",
+      data: { leadId: lead.id },
+    };
+  } catch (error) {
+    console.error("Error capturing lead:", error);
+    const message =
+      error instanceof Error ? error.message : "Failed to capture lead";
+    return { success: false, message };
+  }
+}
+
+// Send email from campaign owner
+export async function sendEmailFromOwner(
+  campaignId: string,
+  to: string,
+  subject: string,
+  body: string
+) {
+  try {
+    const tokens = await getCampaignOwnerTokens(campaignId);
+    if (!tokens) return { success: false, message: "Owner tokens not found" };
+
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET
+    );
+
+    oauth2Client.setCredentials({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+    });
+
+    const gmail = google.gmail({ version: "v1", auth: oauth2Client });
+
+    const message = [
+      `To: ${to}`,
+      `From: ${tokens.email}`,
+      `Subject: ${subject}`,
+      "",
+      body,
+    ].join("\n");
+
+    const encodedMessage = Buffer.from(message)
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+
+    await gmail.users.messages.send({
+      userId: "me",
+      requestBody: { raw: encodedMessage },
+    });
+
+    return { success: true, message: "Email sent successfully" };
+  } catch (error) {
+    console.error("Error sending email:", error);
+    const message =
+      error instanceof Error ? error.message : "Failed to send email";
+    return { success: false, message };
+  }
+}
+
+// Update lead priority score after conversation
+export async function updateLeadPriorityScore(
+  leadId: string,
+  engagementData: {
+    messagesExchanged: number;
+    hadEmail: boolean;
+    hadPhone: boolean;
+    bookedMeeting: boolean;
+    conversationDuration: number; // in seconds
+  }
+) {
+  try {
+    const priorityScore = calculateLeadPriority(engagementData);
+
+    await prisma.lead.update({
+      where: { id: leadId },
+      data: { priorityScore },
+    });
+
+    return {
+      success: true,
+      message: "Priority score updated",
+      data: { priorityScore },
+    };
+  } catch (error) {
+    console.error("Error updating priority score:", error);
+    const message =
+      error instanceof Error ? error.message : "Failed to update score";
+    return { success: false, message };
+  }
+}

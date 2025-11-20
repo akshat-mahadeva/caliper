@@ -35,15 +35,13 @@ export function ElevenLabsWidget({
         widget.setAttribute("data-auth-token", authToken);
       }
     }
-  }, [userId, authToken]);
+  }, [authToken]);
 
   return (
     <div ref={widgetRef}>
-      <elevenlabs-convai
-        agent-id={agentId}
-        data-user-id={userId}
-        data-auth-token={authToken}
-      />
+      {/* eslint-disable-next-line @typescript-eslint/ban-ts-comment */}
+      {/*  @ts-expect-error    */}
+      <elevenlabs-convai agent-id={agentId} data-auth-token={authToken} />
     </div>
   );
 }
