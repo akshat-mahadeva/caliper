@@ -32,6 +32,10 @@ export async function createCampaign(input: CreateCampaignInput) {
       productDetails: input.productDetails ?? "",
       endDay: input.endDay ?? 1,
       campaignType: input.campaignType ?? "BOOK_MEETING",
+      customGreeting: input.customGreeting,
+      productLink: input.productLink,
+      brandColor: input.brandColor,
+      logoUrl: input.logoUrl,
       publicId,
       status: "active",
     },
@@ -104,6 +108,11 @@ export async function updateCampaign(id: string, data: UpdateCampaignInput) {
   if (data.endDay !== undefined) updates.endDay = data.endDay;
   if (data.campaignType !== undefined) updates.campaignType = data.campaignType;
   if (data.status !== undefined) updates.status = data.status;
+  if (data.customGreeting !== undefined)
+    updates.customGreeting = data.customGreeting;
+  if (data.productLink !== undefined) updates.productLink = data.productLink;
+  if (data.brandColor !== undefined) updates.brandColor = data.brandColor;
+  if (data.logoUrl !== undefined) updates.logoUrl = data.logoUrl;
 
   return await prisma.campaign.update({
     where: { id },
@@ -113,4 +122,27 @@ export async function updateCampaign(id: string, data: UpdateCampaignInput) {
 
 export async function deleteCampaign(id: string) {
   return await prisma.campaign.delete({ where: { id } });
+}
+
+export async function getCampaignAnalytics(campaignId: string) {
+  const [leads, sessions] = await Promise.all([
+    prisma.lead.findMany({ where: { campaignId } }),
+    prisma.session.findMany({ where: { campaignId } }),
+  ]);
+
+  const totalLeads = leads.length;
+  const totalSessions = sessions.length;
+  const conversionRate =
+    totalSessions > 0 ? (totalLeads / totalSessions) * 100 : 0;
+  const avgPriorityScore =
+    totalLeads > 0
+      ? leads.reduce((sum, lead) => sum + lead.priorityScore, 0) / totalLeads
+      : 0;
+
+  return {
+    totalLeads,
+    totalSessions,
+    conversionRate: Math.round(conversionRate * 100) / 100,
+    avgPriorityScore: Math.round(avgPriorityScore * 100) / 100,
+  };
 }

@@ -13,6 +13,10 @@ export interface CreateCampaignInput {
   productDetails?: string;
   endDay?: number;
   campaignType?: CampaignType;
+  customGreeting?: string;
+  productLink?: string;
+  brandColor?: string;
+  logoUrl?: string;
 }
 
 export type UpdateCampaignInput = Partial<CreateCampaignInput> & {
@@ -33,6 +37,10 @@ export interface Campaign {
   campaignType: CampaignType;
   publicId: string;
   status: string;
+  customGreeting?: string | null;
+  productLink?: string | null;
+  brandColor?: string | null;
+  logoUrl?: string | null;
   createdAt: string; // ISO date string
   updatedAt: string; // ISO date string
 }
@@ -40,6 +48,13 @@ export interface Campaign {
 export interface PaginatedCampaignResponse {
   items: Campaign[];
   nextCursor?: string | null;
+}
+
+export interface CampaignAnalytics {
+  totalLeads: number;
+  totalSessions: number;
+  conversionRate: number;
+  avgPriorityScore: number;
 }
 
 export default {} as const;

@@ -102,6 +102,10 @@ export const CampaignScalarFieldEnum = {
   campaignType: 'campaignType',
   publicId: 'publicId',
   status: 'status',
+  customGreeting: 'customGreeting',
+  productLink: 'productLink',
+  brandColor: 'brandColor',
+  logoUrl: 'logoUrl',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   userId: 'userId'

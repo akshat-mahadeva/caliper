@@ -48,6 +48,10 @@ export type CampaignMinAggregateOutputType = {
   campaignType: $Enums.CampaignType | null
   publicId: string | null
   status: string | null
+  customGreeting: string | null
+  productLink: string | null
+  brandColor: string | null
+  logoUrl: string | null
   createdAt: Date | null
   updatedAt: Date | null
   userId: string | null
@@ -65,6 +69,10 @@ export type CampaignMaxAggregateOutputType = {
   campaignType: $Enums.CampaignType | null
   publicId: string | null
   status: string | null
+  customGreeting: string | null
+  productLink: string | null
+  brandColor: string | null
+  logoUrl: string | null
   createdAt: Date | null
   updatedAt: Date | null
   userId: string | null
@@ -82,6 +90,10 @@ export type CampaignCountAggregateOutputType = {
   campaignType: number
   publicId: number
   status: number
+  customGreeting: number
+  productLink: number
+  brandColor: number
+  logoUrl: number
   createdAt: number
   updatedAt: number
   userId: number
@@ -111,6 +123,10 @@ export type CampaignMinAggregateInputType = {
   campaignType?: true
   publicId?: true
   status?: true
+  customGreeting?: true
+  productLink?: true
+  brandColor?: true
+  logoUrl?: true
   createdAt?: true
   updatedAt?: true
   userId?: true
@@ -128,6 +144,10 @@ export type CampaignMaxAggregateInputType = {
   campaignType?: true
   publicId?: true
   status?: true
+  customGreeting?: true
+  productLink?: true
+  brandColor?: true
+  logoUrl?: true
   createdAt?: true
   updatedAt?: true
   userId?: true
@@ -145,6 +165,10 @@ export type CampaignCountAggregateInputType = {
   campaignType?: true
   publicId?: true
   status?: true
+  customGreeting?: true
+  productLink?: true
+  brandColor?: true
+  logoUrl?: true
   createdAt?: true
   updatedAt?: true
   userId?: true
@@ -249,6 +273,10 @@ export type CampaignGroupByOutputType = {
   campaignType: $Enums.CampaignType
   publicId: string
   status: string
+  customGreeting: string | null
+  productLink: string | null
+  brandColor: string | null
+  logoUrl: string | null
   createdAt: Date
   updatedAt: Date
   userId: string | null
@@ -289,6 +317,10 @@ export type CampaignWhereInput = {
   campaignType?: Prisma.EnumCampaignTypeFilter<"Campaign"> | $Enums.CampaignType
   publicId?: Prisma.StringFilter<"Campaign"> | string
   status?: Prisma.StringFilter<"Campaign"> | string
+  customGreeting?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  productLink?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  brandColor?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  logoUrl?: Prisma.StringNullableFilter<"Campaign"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Campaign"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Campaign"> | Date | string
   userId?: Prisma.StringNullableFilter<"Campaign"> | string | null
@@ -310,6 +342,10 @@ export type CampaignOrderByWithRelationInput = {
   campaignType?: Prisma.SortOrder
   publicId?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  customGreeting?: Prisma.SortOrderInput | Prisma.SortOrder
+  productLink?: Prisma.SortOrderInput | Prisma.SortOrder
+  brandColor?: Prisma.SortOrderInput | Prisma.SortOrder
+  logoUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -334,6 +370,10 @@ export type CampaignWhereUniqueInput = Prisma.AtLeast<{
   endDay?: Prisma.IntFilter<"Campaign"> | number
   campaignType?: Prisma.EnumCampaignTypeFilter<"Campaign"> | $Enums.CampaignType
   status?: Prisma.StringFilter<"Campaign"> | string
+  customGreeting?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  productLink?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  brandColor?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  logoUrl?: Prisma.StringNullableFilter<"Campaign"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Campaign"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Campaign"> | Date | string
   userId?: Prisma.StringNullableFilter<"Campaign"> | string | null
@@ -355,6 +395,10 @@ export type CampaignOrderByWithAggregationInput = {
   campaignType?: Prisma.SortOrder
   publicId?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  customGreeting?: Prisma.SortOrderInput | Prisma.SortOrder
+  productLink?: Prisma.SortOrderInput | Prisma.SortOrder
+  brandColor?: Prisma.SortOrderInput | Prisma.SortOrder
+  logoUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -380,6 +424,10 @@ export type CampaignScalarWhereWithAggregatesInput = {
   campaignType?: Prisma.EnumCampaignTypeWithAggregatesFilter<"Campaign"> | $Enums.CampaignType
   publicId?: Prisma.StringWithAggregatesFilter<"Campaign"> | string
   status?: Prisma.StringWithAggregatesFilter<"Campaign"> | string
+  customGreeting?: Prisma.StringNullableWithAggregatesFilter<"Campaign"> | string | null
+  productLink?: Prisma.StringNullableWithAggregatesFilter<"Campaign"> | string | null
+  brandColor?: Prisma.StringNullableWithAggregatesFilter<"Campaign"> | string | null
+  logoUrl?: Prisma.StringNullableWithAggregatesFilter<"Campaign"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Campaign"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Campaign"> | Date | string
   userId?: Prisma.StringNullableWithAggregatesFilter<"Campaign"> | string | null
@@ -397,6 +445,10 @@ export type CampaignCreateInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   leads?: Prisma.LeadCreateNestedManyWithoutCampaignInput
@@ -417,6 +469,10 @@ export type CampaignUncheckedCreateInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userId?: string | null
@@ -437,6 +493,10 @@ export type CampaignUpdateInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   leads?: Prisma.LeadUpdateManyWithoutCampaignNestedInput
@@ -457,6 +517,10 @@ export type CampaignUncheckedUpdateInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -477,6 +541,10 @@ export type CampaignCreateManyInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userId?: string | null
@@ -494,6 +562,10 @@ export type CampaignUpdateManyMutationInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -510,6 +582,10 @@ export type CampaignUncheckedUpdateManyInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -537,6 +613,10 @@ export type CampaignCountOrderByAggregateInput = {
   campaignType?: Prisma.SortOrder
   publicId?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  customGreeting?: Prisma.SortOrder
+  productLink?: Prisma.SortOrder
+  brandColor?: Prisma.SortOrder
+  logoUrl?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -559,6 +639,10 @@ export type CampaignMaxOrderByAggregateInput = {
   campaignType?: Prisma.SortOrder
   publicId?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  customGreeting?: Prisma.SortOrder
+  productLink?: Prisma.SortOrder
+  brandColor?: Prisma.SortOrder
+  logoUrl?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -576,6 +660,10 @@ export type CampaignMinOrderByAggregateInput = {
   campaignType?: Prisma.SortOrder
   publicId?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  customGreeting?: Prisma.SortOrder
+  productLink?: Prisma.SortOrder
+  brandColor?: Prisma.SortOrder
+  logoUrl?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -699,6 +787,10 @@ export type CampaignCreateWithoutUserInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   leads?: Prisma.LeadCreateNestedManyWithoutCampaignInput
@@ -718,6 +810,10 @@ export type CampaignUncheckedCreateWithoutUserInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   leads?: Prisma.LeadUncheckedCreateNestedManyWithoutCampaignInput
@@ -766,6 +862,10 @@ export type CampaignScalarWhereInput = {
   campaignType?: Prisma.EnumCampaignTypeFilter<"Campaign"> | $Enums.CampaignType
   publicId?: Prisma.StringFilter<"Campaign"> | string
   status?: Prisma.StringFilter<"Campaign"> | string
+  customGreeting?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  productLink?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  brandColor?: Prisma.StringNullableFilter<"Campaign"> | string | null
+  logoUrl?: Prisma.StringNullableFilter<"Campaign"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Campaign"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Campaign"> | Date | string
   userId?: Prisma.StringNullableFilter<"Campaign"> | string | null
@@ -783,6 +883,10 @@ export type CampaignCreateWithoutLeadsInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   meetings?: Prisma.MeetingCreateNestedManyWithoutCampaignInput
@@ -802,6 +906,10 @@ export type CampaignUncheckedCreateWithoutLeadsInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userId?: string | null
@@ -837,6 +945,10 @@ export type CampaignUpdateWithoutLeadsInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   meetings?: Prisma.MeetingUpdateManyWithoutCampaignNestedInput
@@ -856,6 +968,10 @@ export type CampaignUncheckedUpdateWithoutLeadsInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -875,6 +991,10 @@ export type CampaignCreateWithoutMeetingsInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   leads?: Prisma.LeadCreateNestedManyWithoutCampaignInput
@@ -894,6 +1014,10 @@ export type CampaignUncheckedCreateWithoutMeetingsInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userId?: string | null
@@ -929,6 +1053,10 @@ export type CampaignUpdateWithoutMeetingsInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   leads?: Prisma.LeadUpdateManyWithoutCampaignNestedInput
@@ -948,6 +1076,10 @@ export type CampaignUncheckedUpdateWithoutMeetingsInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -967,6 +1099,10 @@ export type CampaignCreateWithoutSessionsInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   leads?: Prisma.LeadCreateNestedManyWithoutCampaignInput
@@ -986,6 +1122,10 @@ export type CampaignUncheckedCreateWithoutSessionsInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userId?: string | null
@@ -1021,6 +1161,10 @@ export type CampaignUpdateWithoutSessionsInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   leads?: Prisma.LeadUpdateManyWithoutCampaignNestedInput
@@ -1040,6 +1184,10 @@ export type CampaignUncheckedUpdateWithoutSessionsInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1059,6 +1207,10 @@ export type CampaignCreateManyUserInput = {
   campaignType: $Enums.CampaignType
   publicId: string
   status?: string
+  customGreeting?: string | null
+  productLink?: string | null
+  brandColor?: string | null
+  logoUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1075,6 +1227,10 @@ export type CampaignUpdateWithoutUserInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   leads?: Prisma.LeadUpdateManyWithoutCampaignNestedInput
@@ -1094,6 +1250,10 @@ export type CampaignUncheckedUpdateWithoutUserInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   leads?: Prisma.LeadUncheckedUpdateManyWithoutCampaignNestedInput
@@ -1113,6 +1273,10 @@ export type CampaignUncheckedUpdateManyWithoutUserInput = {
   campaignType?: Prisma.EnumCampaignTypeFieldUpdateOperationsInput | $Enums.CampaignType
   publicId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  customGreeting?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brandColor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1178,6 +1342,10 @@ export type CampaignSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   campaignType?: boolean
   publicId?: boolean
   status?: boolean
+  customGreeting?: boolean
+  productLink?: boolean
+  brandColor?: boolean
+  logoUrl?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   userId?: boolean
@@ -1200,6 +1368,10 @@ export type CampaignSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   campaignType?: boolean
   publicId?: boolean
   status?: boolean
+  customGreeting?: boolean
+  productLink?: boolean
+  brandColor?: boolean
+  logoUrl?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   userId?: boolean
@@ -1218,6 +1390,10 @@ export type CampaignSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   campaignType?: boolean
   publicId?: boolean
   status?: boolean
+  customGreeting?: boolean
+  productLink?: boolean
+  brandColor?: boolean
+  logoUrl?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   userId?: boolean
@@ -1236,12 +1412,16 @@ export type CampaignSelectScalar = {
   campaignType?: boolean
   publicId?: boolean
   status?: boolean
+  customGreeting?: boolean
+  productLink?: boolean
+  brandColor?: boolean
+  logoUrl?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   userId?: boolean
 }
 
-export type CampaignOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ownerId" | "type" | "name" | "poolSize" | "aiInstructions" | "productDetails" | "endDay" | "campaignType" | "publicId" | "status" | "createdAt" | "updatedAt" | "userId", ExtArgs["result"]["campaign"]>
+export type CampaignOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ownerId" | "type" | "name" | "poolSize" | "aiInstructions" | "productDetails" | "endDay" | "campaignType" | "publicId" | "status" | "customGreeting" | "productLink" | "brandColor" | "logoUrl" | "createdAt" | "updatedAt" | "userId", ExtArgs["result"]["campaign"]>
 export type CampaignInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   leads?: boolean | Prisma.Campaign$leadsArgs<ExtArgs>
   meetings?: boolean | Prisma.Campaign$meetingsArgs<ExtArgs>
@@ -1276,6 +1456,10 @@ export type $CampaignPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     campaignType: $Enums.CampaignType
     publicId: string
     status: string
+    customGreeting: string | null
+    productLink: string | null
+    brandColor: string | null
+    logoUrl: string | null
     createdAt: Date
     updatedAt: Date
     userId: string | null
@@ -1717,6 +1901,10 @@ export interface CampaignFieldRefs {
   readonly campaignType: Prisma.FieldRef<"Campaign", 'CampaignType'>
   readonly publicId: Prisma.FieldRef<"Campaign", 'String'>
   readonly status: Prisma.FieldRef<"Campaign", 'String'>
+  readonly customGreeting: Prisma.FieldRef<"Campaign", 'String'>
+  readonly productLink: Prisma.FieldRef<"Campaign", 'String'>
+  readonly brandColor: Prisma.FieldRef<"Campaign", 'String'>
+  readonly logoUrl: Prisma.FieldRef<"Campaign", 'String'>
   readonly createdAt: Prisma.FieldRef<"Campaign", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Campaign", 'DateTime'>
   readonly userId: Prisma.FieldRef<"Campaign", 'String'>

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import {
   Card,
   CardHeader,
@@ -10,11 +11,14 @@ import {
 } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ArrowRight } from "lucide-react";
 import { useCampaigns } from "@/hooks/use-campaign";
 import { useUser } from "@/hooks/use-user";
 import CreateCampaignForm from "./CreateCampaignForm";
 
 export default function ListCampaignsComponent() {
+  const router = useRouter();
   const { user, loading } = useUser();
   const userId = user?.id;
 
@@ -80,6 +84,26 @@ export default function ListCampaignsComponent() {
       key: "createdAt",
       header: "Created",
       render: (value: unknown): React.ReactNode => formatDate(String(value)),
+    },
+    {
+      key: "id",
+      header: "Actions",
+      render: (_value: unknown, item: unknown): React.ReactNode => {
+        const campaignId = (item as { id?: string }).id;
+        return (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              if (campaignId) {
+                router.push(`/campaigns/${campaignId}`);
+              }
+            }}
+          >
+            View <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        );
+      },
     },
   ];
 

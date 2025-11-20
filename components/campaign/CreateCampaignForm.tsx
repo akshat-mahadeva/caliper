@@ -54,6 +54,12 @@ const stepSchema = z.object({
   productDetails: z.string().optional(),
   aiInstructions: z.string().optional(),
   poolSize: z.coerce.number().int().min(0, "Must be at least 0").optional(),
+  customGreeting: z.string().optional(),
+  productLink: z
+    .string()
+    .url("Must be a valid URL")
+    .optional()
+    .or(z.literal("")),
 });
 
 type FormValues = z.infer<typeof stepSchema>;
@@ -96,6 +102,8 @@ export default function CreateCampaignForm() {
       name: "",
       endDay: 7,
       poolSize: 0,
+      customGreeting: "",
+      productLink: "",
     },
   });
 
@@ -121,6 +129,8 @@ export default function CreateCampaignForm() {
         productDetails: values.productDetails ?? "",
         endDay: values.endDay ?? 1,
         campaignType: values.campaignType,
+        customGreeting: values.customGreeting,
+        productLink: values.productLink,
       });
       toast.success("Campaign created successfully!");
       // Wait briefly for query invalidation and toast to render
@@ -150,10 +160,10 @@ export default function CreateCampaignForm() {
   const currentStep = step;
 
   const steps = [
-    { number: 1, label: "Type", description: "Choose campaign type" },
-    { number: 2, label: "Details", description: "Basic information" },
-    { number: 3, label: "Content", description: "AI & Product details" },
-    { number: 4, label: "Setup", description: "Pool configuration" },
+    { number: 1, label: "Type" },
+    { number: 2, label: "Details" },
+    { number: 3, label: "Content" },
+    { number: 4, label: "Setup" },
   ];
 
   return (
@@ -171,13 +181,13 @@ export default function CreateCampaignForm() {
 
         {/* Progress Steps */}
         <div className="mb-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-1 sm:gap-2">
             {steps.map((s, idx) => (
               <React.Fragment key={s.number}>
-                <div className="flex flex-col items-center flex-1">
+                <div className="flex flex-col items-center flex-1 min-w-0">
                   <div
                     className={cn(
-                      "w-10 h-10 rounded-full border-2 flex items-center justify-center font-semibold text-sm transition-all",
+                      "w-8 h-8 sm:w-10 sm:h-10 rounded-full border-2 flex items-center justify-center font-semibold text-xs sm:text-sm transition-all shrink-0",
                       currentStep > s.number
                         ? "bg-primary border-primary text-primary-foreground"
                         : currentStep === s.number
@@ -186,15 +196,15 @@ export default function CreateCampaignForm() {
                     )}
                   >
                     {currentStep > s.number ? (
-                      <CheckIcon className="w-5 h-5" />
+                      <CheckIcon className="w-4 h-4 sm:w-5 sm:h-5" />
                     ) : (
                       s.number
                     )}
                   </div>
-                  <div className="mt-2 text-center">
+                  <div className="mt-1 sm:mt-2 text-center w-full">
                     <div
                       className={cn(
-                        "text-xs font-medium",
+                        "text-[10px] sm:text-xs font-medium truncate px-1",
                         currentStep >= s.number
                           ? "text-foreground"
                           : "text-muted-foreground"
@@ -202,15 +212,12 @@ export default function CreateCampaignForm() {
                     >
                       {s.label}
                     </div>
-                    <div className="text-[10px] text-muted-foreground hidden sm:block">
-                      {s.description}
-                    </div>
                   </div>
                 </div>
                 {idx < steps.length - 1 && (
                   <div
                     className={cn(
-                      "h-0.5 flex-1 mx-2 transition-all",
+                      "h-0.5 flex-1 mx-1 sm:mx-2 transition-all shrink",
                       currentStep > s.number
                         ? "bg-primary"
                         : "bg-muted-foreground/25"
@@ -336,12 +343,54 @@ export default function CreateCampaignForm() {
                       </FormItem>
                     )}
                   />
+
+                  <FormField
+                    control={methods.control}
+                    name="productLink"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Product Link (Optional)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="url"
+                            placeholder="https://yourproduct.com"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          URL to your product or service page
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </div>
               )}
 
               {/* Step 3: Content Details */}
               {step === 3 && (
                 <div className="space-y-5">
+                  <FormField
+                    control={methods.control}
+                    name="customGreeting"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Custom Greeting (Optional)</FormLabel>
+                        <FormControl>
+                          <Textarea
+                            placeholder="e.g., Welcome! Ready to transform your business?"
+                            className="min-h-20 resize-none"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Personalized greeting message for this campaign
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   <FormField
                     control={methods.control}
                     name="productDetails"
@@ -478,8 +527,12 @@ export default function CreateCampaignForm() {
                         (keyof FormValues)[]
                       > = {
                         1: ["campaignType"],
-                        2: ["name", "endDay"],
-                        3: ["productDetails", "aiInstructions"],
+                        2: ["name", "endDay", "productLink"],
+                        3: [
+                          "customGreeting",
+                          "productDetails",
+                          "aiInstructions",
+                        ],
                         4: ["poolSize"],
                       };
                       const ok = await methods.trigger(fieldsForStep[step]);

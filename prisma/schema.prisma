@@ -44,7 +44,7 @@ model User {
 model Campaign {
   id             String       @id @default(cuid())
   ownerId        String
-  type           String // "voice", "chat", etc. (for now you’ll use "voice")
+  type           String // "voice", "chat", etc. (for now you'll use "voice")
   name           String
   poolSize       Int
   aiInstructions String // system prompt + agent instruction
@@ -54,6 +54,12 @@ model Campaign {
 
   publicId String @unique // short id for shareable link (ex: caliper.to/c/abc123)
   status   String @default("active") // active, paused, completed
+
+  // Customization fields
+  customGreeting String? @db.Text // Personalized greeting for this campaign
+  productLink    String? // URL to product/service page
+  brandColor     String? @default("#3b82f6") // Hex color for branding
+  logoUrl        String? // URL to uploaded logo
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
