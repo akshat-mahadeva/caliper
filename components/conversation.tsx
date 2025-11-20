@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useConversation } from "@elevenlabs/react";
 import { Button } from "@/components/ui/button";
 import { createEvent } from "@/actions/google-calendar";
+import { getPersonalizedGreeting } from "@/lib/utils";
 
 // Define proper types for tool parameters
 interface ToolParams {
@@ -103,13 +104,6 @@ export default function ConversationAgent() {
           return JSON.stringify({ error: String(error) });
         }
       },
-      getCurrentDatatime: async () => {
-        const now = new Date();
-        return now.toISOString();
-      },
-      getCampaignOwner: async () => {
-        return "example@gmail.com";
-      },
     },
   });
 
@@ -143,9 +137,21 @@ export default function ConversationAgent() {
         return;
       }
 
+      const campaignData = {
+        campaign_details:
+          "Summer Sale 2024 - Get 30% off all premium products. Limited time offer ending soon!",
+        ai_instructions:
+          "Be enthusiastic about the discount. Emphasize urgency and value. Focus on converting leads to scheduled meetings.",
+        greetings: getPersonalizedGreeting({
+          campaignType: "",
+          userTime: new Date(),
+        }),
+      };
+
       console.log("Starting session with signed URL");
       await conversation.startSession({
         signedUrl: data.signedUrl,
+        dynamicVariables: campaignData,
         connectionType: "websocket", // Explicitly set connection type
       });
     } catch (error) {
