@@ -10,13 +10,14 @@ import { useCampaignById } from "@/hooks/use-campaign";
 import { useLeads } from "@/hooks/use-lead";
 import { useSessionStats } from "@/hooks/use-session";
 import { useCampaignAnalytics } from "@/hooks/use-analytics";
-import SingleCampaignAPIDialog from "./SingleCampaignAPIDialog";
+// import SingleCampaignAPIDialog from "./SingleCampaignAPIDialog";
 import SingleCampaignLeadsList from "./SingleCampaignLeadsList";
 import SingleCampaignDevice from "./SignleCampaignDevice";
 import SingleCampaignLocation from "./SingleCampaignLocation";
 import SingleCampaignLeads from "./SingleCampaignLeads";
 import SingleCampaignEditDialog from "./SingleCampaignEditDialog";
 import SingleCampaignDeleteAlert from "./SingleCampaignDeleteAlert";
+import SingleCampaignSignupsAnalytics from "./SingleCampaignSignupsAnalytics";
 
 interface SingleCampaignPageProps {
   campaignId: string;
@@ -98,7 +99,7 @@ export default function SingleCampaignPage({
               onClick={() => copyToClipboard(publicUrl)}
             >
               {copied ? (
-                <Check className="h-3 w-3 text-green-600" />
+                <Check className="h-3 w-3 text-primary" />
               ) : (
                 <Copy className="h-3 w-3" />
               )}
@@ -107,10 +108,10 @@ export default function SingleCampaignPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <SingleCampaignAPIDialog
+          {/* <SingleCampaignAPIDialog
             campaignId={campaignId}
             publicId={campaign.publicId}
-          />
+          /> */}
           <SingleCampaignEditDialog campaign={campaign} />
           <SingleCampaignDeleteAlert
             campaignId={campaignId}
@@ -181,7 +182,7 @@ export default function SingleCampaignPage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Priority Leads - Takes 2 columns */}
         <div className="lg:col-span-2">
-          <SingleCampaignLeadsList leads={leads} />
+          <SingleCampaignSignupsAnalytics campaignId={campaignId} />
         </div>
 
         {/* Charts - Takes 1 column */}
@@ -190,6 +191,8 @@ export default function SingleCampaignPage({
           <SingleCampaignLocation sessionStats={sessionStats} />
         </div>
       </div>
+
+      <SingleCampaignLeadsList leads={leads} />
 
       {/* Campaign Details */}
       <SingleCampaignLeads campaign={campaign} />

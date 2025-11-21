@@ -49,11 +49,11 @@ export default function SingleCampaignLocation({
                   data={sessionStats.referrers.map((r, i) => ({
                     name: r.name,
                     count: r.count,
-                    fill: `hsl(var(--chart-${(i % 5) + 1}))`,
+                    fill: `var(--chart-${(i % 5) + 1})`,
                   }))}
                   dataKey="count"
                   nameKey="name"
-                  stroke="0"
+                  stroke="none"
                 />
               </PieChart>
             </ChartContainer>

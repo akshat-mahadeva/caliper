@@ -31,22 +31,28 @@ import {
   ChevronDown,
   ChevronUp,
   Info,
+  Loader2,
 } from "lucide-react";
 
-import {
-  analytics7,
-  analytics30,
-  analytics180,
-  analytics365,
-  videoPlaceholder,
-} from "@/lib/dummy/dummy-graph-data";
-import { campaigns, recentSignups } from "@/lib/dummy/dummy-campaigns";
 import {
   ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+
+import { useUser } from "@/hooks/use-user";
+import MeetingsNotifier from "@/components/dashboard/MeetingsNotifier";
+import {
+  useDashboardMetrics,
+  useUserCampaigns,
+  useRecentLeads,
+  useAnalyticsTimeSeries,
+  useTopCampaign,
+  useCampaignStatusDistribution,
+} from "@/hooks/use-analytics";
+import { videoPlaceholder } from "@/lib/dummy/dummy-graph-data";
+import Link from "next/link";
 
 const chartConfig = {
   signups: {
@@ -102,29 +108,34 @@ const DashboardPage = () => {
   );
   const [videosExpanded, setVideosExpanded] = React.useState(true);
 
-  const data = React.useMemo(() => {
-    switch (timeframe) {
-      case "7":
-        return analytics7;
-      case "30":
-        return analytics30;
-      case "180":
-        return analytics180;
-      case "365":
-        return analytics365;
-      default:
-        return analytics365;
-    }
+  // Get current user
+  const { user: currentUser } = useUser();
+  const userId = currentUser?.id;
+
+  // Fetch all dashboard data
+  const { data: metrics, isLoading: metricsLoading } =
+    useDashboardMetrics(userId);
+  const { data: campaigns = [], isLoading: campaignsLoading } =
+    useUserCampaigns(userId);
+  const { data: recentLeads = [], isLoading: leadsLoading } = useRecentLeads(
+    userId,
+    20,
+    selectedCampaign
+  );
+
+  // Convert timeframe to days
+  const days = React.useMemo(() => {
+    if (timeframe === "lifetime") return 365 * 10; // 10 years for lifetime
+    return parseInt(timeframe);
   }, [timeframe]);
 
-  const filteredSignups = React.useMemo(() => {
-    return recentSignups.filter((s) =>
-      selectedCampaign ? s.campaignId === selectedCampaign : true
-    );
-  }, [selectedCampaign]);
+  const { data: timeSeriesData = [], isLoading: timeSeriesLoading } =
+    useAnalyticsTimeSeries(userId, days, selectedCampaign);
+  const { data: topCampaign } = useTopCampaign(userId);
+  const { data: statusDistribution } = useCampaignStatusDistribution(userId);
 
   // Deterministic date formatter to avoid SSR/CSR locale mismatches
-  const formatDate = (iso?: string | number | undefined) => {
+  const formatDate = (iso?: string | number | Date | undefined) => {
     if (!iso) return "";
     const d = new Date(String(iso));
     const y = d.getFullYear();
@@ -136,61 +147,69 @@ const DashboardPage = () => {
   const signupColumns = [
     { key: "name", header: "Name" },
     { key: "email", header: "Email" },
-    { key: "campaignName", header: "Campaign" },
+    {
+      key: "campaign.name",
+      header: "Campaign",
+      render: (value: unknown, item: Record<string, unknown>) => {
+        const campaign = item.campaign as { name?: string } | null | undefined;
+        return campaign?.name || "N/A";
+      },
+    },
     {
       key: "createdAt",
       header: "Signed Up",
-      render: (value: string | number | undefined) => formatDate(value),
+      render: (value: unknown) => formatDate(value as string | number | Date),
     },
   ];
 
   const campaignColumns = [
     { key: "name", header: "Campaign" },
     {
-      key: "type",
+      key: "campaignType",
       header: "Type",
-      render: (value: string | number | undefined) => (
-        <Badge variant="secondary">{value}</Badge>
+      render: (value: unknown) => (
+        <Badge variant="secondary">
+          {String(value || "N/A").replace("_", " ")}
+        </Badge>
       ),
     },
     {
-      key: "sent",
-      header: "Sent",
-      render: (value: string | number | undefined) =>
-        typeof value === "number" ? value.toLocaleString() : value,
+      key: "_count.sessions",
+      header: "Sessions",
+      render: (value: unknown, item: Record<string, unknown>) => {
+        const count = item._count as { sessions?: number } | null | undefined;
+        return count?.sessions ? count.sessions.toLocaleString() : 0;
+      },
     },
     {
-      key: "opens",
-      header: "Opens",
-      render: (value: string | number | undefined) =>
-        typeof value === "number" ? value.toLocaleString() : value,
+      key: "_count.leads",
+      header: "Leads",
+      render: (value: unknown, item: Record<string, unknown>) => {
+        const count = item._count as { leads?: number } | null | undefined;
+        return count?.leads ? count.leads.toLocaleString() : 0;
+      },
     },
     {
-      key: "clicks",
-      header: "Clicks",
-      render: (value: string | number | undefined) =>
-        typeof value === "number" ? value.toLocaleString() : value,
-    },
-    {
-      key: "signups",
-      header: "Signups",
-      render: (value: string | number | undefined) =>
-        typeof value === "number" ? value.toLocaleString() : value,
+      key: "_count.meetings",
+      header: "Meetings",
+      render: (value: unknown, item: Record<string, unknown>) => {
+        const count = item._count as { meetings?: number } | null | undefined;
+        return count?.meetings ? count.meetings.toLocaleString() : 0;
+      },
     },
     {
       key: "status",
       header: "Status",
-      render: (value: string | number | undefined) => {
+      render: (value: unknown) => {
+        const status = String(value || "active").toLowerCase();
         let variant: "default" | "secondary" | "destructive" | "outline" =
           "default";
-        if (value === "running") variant = "default";
-        if (value === "paused") variant = "secondary";
-        if (value === "completed") variant = "outline";
+        if (status === "active") variant = "default";
+        if (status === "paused") variant = "secondary";
+        if (status === "completed") variant = "outline";
         return (
           <Badge variant={variant}>
-            {typeof value === "string"
-              ? value.charAt(0).toUpperCase() + value.slice(1)
-              : value}
+            {status.charAt(0).toUpperCase() + status.slice(1)}
           </Badge>
         );
       },
@@ -223,19 +242,18 @@ const DashboardPage = () => {
         <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
           <span className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-primary" />
-            {campaigns.filter((c) => c.status === "running").length} campaigns
-            active
+            {metrics?.activeCampaigns || 0} campaigns active
           </span>
           <Separator
             orientation="vertical"
             className="h-4 hidden sm:block bg-border"
           />
-          <span>5 events this week</span>
+          <span>{metrics?.upcomingMeetings || 0} events this week</span>
           <Separator
             orientation="vertical"
             className="h-4 hidden sm:block bg-border"
           />
-          <span>{recentSignups.length} new signups</span>
+          <span>{metrics?.totalLeads || 0} new signups</span>
         </div>
       </section>
 
@@ -277,6 +295,24 @@ const DashboardPage = () => {
         )}
       </section>
 
+      {/* Upcoming Meetings Section */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Upcoming Meetings
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Quick access to your next scheduled meetings
+            </p>
+          </div>
+          <Button variant="ghost" size="sm">
+            View All →
+          </Button>
+        </div>
+        <MeetingsNotifier />
+      </section>
+
       {/* Enhanced Metric Cards */}
       <section className="space-y-4">
         <div>
@@ -286,75 +322,82 @@ const DashboardPage = () => {
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-          {[
-            {
-              title: "Total Events",
-              value: 150,
-              change: 10,
-              trend: "up" as const,
-              period: "vs last month",
-              icon: <Calendar className="h-5 w-5" />,
-              tooltip:
-                "All events created in your calendar across all time periods",
-            },
-            {
-              title: "Upcoming Events",
-              value: 5,
-              period: "Next in 2 days",
-              icon: <TrendingUpIcon className="h-5 w-5" />,
-              tooltip: "Events scheduled for the upcoming week",
-            },
-            {
-              title: "Total Signups",
-              value: recentSignups.length,
-              change: 5,
-              trend: "up" as const,
-              period: "vs last week",
-              icon: <Users className="h-5 w-5" />,
-              tooltip: "Total number of user signups from all campaigns",
-            },
-            {
-              title: "Active Campaigns",
-              value: campaigns.filter((c) => c.status === "running").length,
-              period: `Out of ${campaigns.length} total`,
-              icon: <Target className="h-5 w-5" />,
-              tooltip: "Currently running marketing campaigns",
-            },
-          ].map((metric, index) => (
-            <Card key={index}>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">
-                    {metric.title}
-                  </CardTitle>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="h-4 w-4 text-muted-foreground/50 cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-xs">
-                        <p className="text-sm">{metric.tooltip}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-baseline gap-3">
-                  <span className="text-xl md:text-2xl font-bold tracking-tight">
-                    {metric.value}
-                  </span>
-                  {metric.change && (
-                    <Badge variant="default" className="gap-1 px-2 py-0.5">
-                      <TrendingUpIcon className="h-3 w-3" />
-                      {metric.change}%
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">{metric.period}</p>
-              </CardContent>
-            </Card>
-          ))}
+          {metricsLoading ? (
+            <div className="col-span-full text-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" />
+            </div>
+          ) : (
+            [
+              {
+                title: "Total Meetings",
+                value: metrics?.totalMeetings || 0,
+                period: "All time",
+                icon: <Calendar className="h-5 w-5" />,
+                tooltip: "All meetings scheduled across all campaigns",
+              },
+              {
+                title: "Upcoming Meetings",
+                value: metrics?.upcomingMeetings || 0,
+                period: "Next 7 days",
+                icon: <TrendingUpIcon className="h-5 w-5" />,
+                tooltip: "Meetings scheduled for the upcoming week",
+              },
+              {
+                title: "Total Signups",
+                value: metrics?.totalLeads || 0,
+                change: metrics?.conversionRate,
+                trend: "up" as const,
+                period: `${metrics?.conversionRate?.toFixed(
+                  1
+                )}% conversion rate`,
+                icon: <Users className="h-5 w-5" />,
+                tooltip: "Total number of leads from all campaigns",
+              },
+              {
+                title: "Active Campaigns",
+                value: metrics?.activeCampaigns || 0,
+                period: `Out of ${metrics?.totalCampaigns || 0} total`,
+                icon: <Target className="h-5 w-5" />,
+                tooltip: "Currently active marketing campaigns",
+              },
+            ].map((metric, index) => (
+              <Card key={index}>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      {metric.title}
+                    </CardTitle>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Info className="h-4 w-4 text-muted-foreground/50 cursor-help" />
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs">
+                          <p className="text-sm">{metric.tooltip}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-baseline gap-3">
+                    <span className="text-xl md:text-2xl font-bold tracking-tight">
+                      {metric.value}
+                    </span>
+                    {metric.change && (
+                      <Badge variant="default" className="gap-1 px-2 py-0.5">
+                        <TrendingUpIcon className="h-3 w-3" />
+                        {metric.change.toFixed(1)}%
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {metric.period}
+                  </p>
+                </CardContent>
+              </Card>
+            ))
+          )}
         </div>
       </section>
 
@@ -377,13 +420,23 @@ const DashboardPage = () => {
         </div>
 
         {/* Full-width Chart */}
-        <AnalyticsChart
-          data={data}
-          chartConfig={chartConfig}
-          title="Analytics Overview"
-          description={`Data for the last ${timeframe} days`}
-          footerText="Trending up this period"
-        />
+        {timeSeriesLoading ? (
+          <Card>
+            <CardContent className="py-20 flex items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </CardContent>
+          </Card>
+        ) : (
+          <AnalyticsChart
+            data={timeSeriesData}
+            chartConfig={chartConfig}
+            title="Analytics Overview"
+            description={`Data for the last ${
+              timeframe === "lifetime" ? "all time" : timeframe + " days"
+            }`}
+            footerText="Tracking signups and visitors"
+          />
+        )}
 
         {/* 3:2 Grid - Signups + Quick Stats */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -404,11 +457,17 @@ const DashboardPage = () => {
                 </div>
               </CardHeader>
               <CardContent>
-                <DataTable
-                  data={filteredSignups}
-                  columns={signupColumns}
-                  pageSize={8}
-                />
+                {leadsLoading ? (
+                  <div className="py-8 flex items-center justify-center">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <DataTable
+                    data={recentLeads}
+                    columns={signupColumns}
+                    pageSize={8}
+                  />
+                )}
               </CardContent>
             </Card>
           </div>
@@ -440,18 +499,18 @@ const DashboardPage = () => {
                     <Pie
                       data={[
                         {
-                          metric: "signups",
-                          value: 150,
+                          name: "signups",
+                          value: topCampaign?.signups || 0,
                           fill: "var(--color-signups)",
                         },
                         {
-                          metric: "clicks",
-                          value: 620,
+                          name: "sessions",
+                          value: topCampaign?.sessions || 0,
                           fill: "var(--color-clicks)",
                         },
                         {
-                          metric: "opens",
-                          value: 4040,
+                          name: "meetings",
+                          value: topCampaign?.meetings || 0,
                           fill: "var(--color-opens)",
                         },
                       ]}
@@ -461,18 +520,42 @@ const DashboardPage = () => {
                     />
                   </PieChart>
                 </ChartContainer>
-                <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <div className="text-xs text-muted-foreground">Signups</div>
-                    <div className="text-sm font-semibold">150</div>
+                <div className="mt-4 space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: "var(--chart-1)" }}
+                      />
+                      <span className="text-muted-foreground">Signups</span>
+                    </div>
+                    <span className="font-medium">
+                      {topCampaign?.signups || 0}
+                    </span>
                   </div>
-                  <div>
-                    <div className="text-xs text-muted-foreground">Clicks</div>
-                    <div className="text-sm font-semibold">620</div>
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: "var(--chart-2)" }}
+                      />
+                      <span className="text-muted-foreground">Sessions</span>
+                    </div>
+                    <span className="font-medium">
+                      {topCampaign?.sessions || 0}
+                    </span>
                   </div>
-                  <div>
-                    <div className="text-xs text-muted-foreground">Opens</div>
-                    <div className="text-sm font-semibold">4.0K</div>
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: "var(--chart-3)" }}
+                      />
+                      <span className="text-muted-foreground">Meetings</span>
+                    </div>
+                    <span className="font-medium">
+                      {topCampaign?.meetings || 0}
+                    </span>
                   </div>
                 </div>
               </CardContent>
@@ -499,21 +582,17 @@ const DashboardPage = () => {
                       data={[
                         {
                           status: "running",
-                          count: campaigns.filter((c) => c.status === "running")
-                            .length,
+                          count: statusDistribution?.active || 0,
                           fill: "var(--color-running)",
                         },
                         {
                           status: "paused",
-                          count: campaigns.filter((c) => c.status === "paused")
-                            .length,
+                          count: statusDistribution?.paused || 0,
                           fill: "var(--color-paused)",
                         },
                         {
                           status: "completed",
-                          count: campaigns.filter(
-                            (c) => c.status === "completed"
-                          ).length,
+                          count: statusDistribution?.completed || 0,
                           fill: "var(--color-completed)",
                         },
                       ]}
@@ -533,7 +612,7 @@ const DashboardPage = () => {
                       <span className="text-muted-foreground">Running</span>
                     </div>
                     <span className="font-medium">
-                      {campaigns.filter((c) => c.status === "running").length}
+                      {statusDistribution?.active || 0}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
@@ -545,7 +624,7 @@ const DashboardPage = () => {
                       <span className="text-muted-foreground">Paused</span>
                     </div>
                     <span className="font-medium">
-                      {campaigns.filter((c) => c.status === "paused").length}
+                      {statusDistribution?.paused || 0}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
@@ -557,7 +636,7 @@ const DashboardPage = () => {
                       <span className="text-muted-foreground">Completed</span>
                     </div>
                     <span className="font-medium">
-                      {campaigns.filter((c) => c.status === "completed").length}
+                      {statusDistribution?.completed || 0}
                     </span>
                   </div>
                 </div>
@@ -569,21 +648,35 @@ const DashboardPage = () => {
 
       {/* All Campaigns Table */}
       <section className="space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">
-            All Campaigns
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Overview of all campaigns and their performance
-          </p>
-        </div>
         <Card>
+          <CardHeader className="flex flex-row justify-between">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">
+                All Campaigns
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Overview of all campaigns and their performance
+              </p>
+            </div>
+
+            <Link href="/campaigns">
+              <Button variant="ghost" size="sm">
+                View All →
+              </Button>
+            </Link>
+          </CardHeader>
           <CardContent className="pt-6">
-            <DataTable
-              data={campaigns}
-              columns={campaignColumns}
-              pageSize={10}
-            />
+            {campaignsLoading ? (
+              <div className="py-8 flex items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : (
+              <DataTable
+                data={campaigns}
+                columns={campaignColumns}
+                pageSize={10}
+              />
+            )}
           </CardContent>
         </Card>
       </section>

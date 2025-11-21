@@ -51,7 +51,7 @@ export default function SingleCampaignDevice({
                   data={sessionStats.devices.map((d, i) => ({
                     name: d.name,
                     count: d.count,
-                    fill: `hsl(var(--chart-${(i % 5) + 1}))`,
+                    fill: `var(--chart-${(i % 5) + 1})`,
                   }))}
                   dataKey="count"
                   nameKey="name"

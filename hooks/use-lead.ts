@@ -107,4 +107,22 @@ export function useDeleteLead() {
   });
 }
 
+export function useLeadSignupTimeSeries(
+  campaignId?: string,
+  days: number = 30
+) {
+  return useQuery({
+    queryKey: ["lead-signups-timeseries", campaignId, days],
+    queryFn: async () => {
+      if (!campaignId) return [];
+      const { getLeadSignupTimeSeries } = await import(
+        "@/actions/lead.actions"
+      );
+      return await getLeadSignupTimeSeries(campaignId, days);
+    },
+    enabled: !!campaignId,
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
 export default {} as const;

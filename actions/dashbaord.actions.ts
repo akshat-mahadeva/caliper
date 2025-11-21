@@ -1,0 +1,357 @@
+"use server";
+
+import { prisma } from "@/lib/db";
+import type {
+  DashboardMetrics,
+  CampaignWithCounts,
+  LeadWithCampaign,
+  AnalyticsTimeSeriesPoint,
+  TopCampaignData,
+  CampaignStatusDistribution,
+} from "@/types/dashboard.types";
+
+/**
+ * Get comprehensive dashboard metrics for a user
+ */
+export async function getDashboardMetrics(
+  userId: string,
+  timeframe?: { start: Date; end: Date }
+): Promise<DashboardMetrics> {
+  const where = timeframe
+    ? {
+        ownerId: userId,
+        createdAt: { gte: timeframe.start, lte: timeframe.end },
+      }
+    : { ownerId: userId };
+
+  const [
+    campaigns,
+    totalLeads,
+    totalSessions,
+    totalMeetings,
+    upcomingMeetings,
+  ] = await Promise.all([
+    prisma.campaign.findMany({
+      where: { ownerId: userId },
+      select: { status: true },
+    }),
+    prisma.lead.count({
+      where: {
+        campaign: where,
+      },
+    }),
+    prisma.session.count({
+      where: {
+        campaign: where,
+      },
+    }),
+    prisma.meeting.count({
+      where: {
+        campaign: where,
+      },
+    }),
+    prisma.meeting.count({
+      where: {
+        campaign: { ownerId: userId },
+        startTime: { gte: new Date() },
+      },
+    }),
+  ]);
+
+  const statusCounts = campaigns.reduce(
+    (acc, c) => {
+      const status = c.status.toLowerCase();
+      if (status === "active") acc.activeCampaigns++;
+      else if (status === "paused") acc.pausedCampaigns++;
+      else if (status === "completed") acc.completedCampaigns++;
+      return acc;
+    },
+    { activeCampaigns: 0, pausedCampaigns: 0, completedCampaigns: 0 }
+  );
+
+  const conversionRate =
+    totalSessions > 0 ? (totalLeads / totalSessions) * 100 : 0;
+
+  return {
+    totalCampaigns: campaigns.length,
+    ...statusCounts,
+    totalLeads,
+    totalSessions,
+    totalMeetings,
+    upcomingMeetings,
+    recentLeadsCount: totalLeads,
+    conversionRate: parseFloat(conversionRate.toFixed(2)),
+  };
+}
+
+/**
+ * Get all user campaigns with lead/session/meeting counts
+ */
+export async function getUserCampaignsWithCounts(
+  userId: string
+): Promise<CampaignWithCounts[]> {
+  const campaigns = await prisma.campaign.findMany({
+    where: { ownerId: userId },
+    include: {
+      _count: {
+        select: {
+          leads: true,
+          sessions: true,
+          meetings: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return campaigns;
+}
+
+/**
+ * Get recent leads with campaign information
+ */
+export async function getRecentLeads(
+  userId: string,
+  limit: number = 10,
+  campaignId?: string | null
+): Promise<LeadWithCampaign[]> {
+  const where = campaignId
+    ? {
+        campaignId,
+        campaign: { ownerId: userId },
+      }
+    : {
+        campaign: { ownerId: userId },
+      };
+
+  const leads = await prisma.lead.findMany({
+    where,
+    include: {
+      campaign: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+  });
+
+  return leads;
+}
+
+/**
+ * Get analytics time series data (signups + visitors/sessions)
+ * Combines lead signups and session counts
+ */
+export async function getAnalyticsTimeSeries(
+  userId: string,
+  days: number = 30,
+  campaignId?: string | null
+): Promise<AnalyticsTimeSeriesPoint[]> {
+  const isHourly = days === 1;
+
+  // Calculate date range in UTC
+  const end = new Date();
+  end.setUTCHours(23, 59, 59, 999);
+
+  const start = new Date();
+  if (isHourly) {
+    start.setTime(end.getTime() - 24 * 60 * 60 * 1000);
+  } else {
+    start.setUTCDate(end.getUTCDate() - (days - 1));
+    start.setUTCHours(0, 0, 0, 0);
+  }
+
+  const where = campaignId
+    ? {
+        campaignId,
+        createdAt: { gte: start, lte: end },
+      }
+    : {
+        campaign: { ownerId: userId },
+        createdAt: { gte: start, lte: end },
+      };
+
+  // Fetch leads and sessions in parallel
+  const [leads, sessions] = await Promise.all([
+    prisma.lead.findMany({
+      where,
+      select: { createdAt: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.session.findMany({
+      where,
+      select: { createdAt: true },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+
+  if (isHourly) {
+    // Group by hour for 24h view
+    const countsByHour = new Map<
+      string,
+      { signups: number; visitors: number }
+    >();
+
+    leads.forEach((lead) => {
+      const hourKey = lead.createdAt.toISOString().slice(0, 13) + ":00";
+      const current = countsByHour.get(hourKey) || { signups: 0, visitors: 0 };
+      countsByHour.set(hourKey, { ...current, signups: current.signups + 1 });
+    });
+
+    sessions.forEach((session) => {
+      const hourKey = session.createdAt.toISOString().slice(0, 13) + ":00";
+      const current = countsByHour.get(hourKey) || { signups: 0, visitors: 0 };
+      countsByHour.set(hourKey, {
+        ...current,
+        visitors: current.visitors + 1,
+      });
+    });
+
+    // Fill in missing hours
+    const series: AnalyticsTimeSeriesPoint[] = [];
+    const current = new Date(start);
+    for (let i = 0; i < 24; i++) {
+      const hourStr = current.toISOString().slice(0, 13) + ":00";
+      const counts = countsByHour.get(hourStr) || { signups: 0, visitors: 0 };
+      series.push({
+        date: hourStr,
+        signups: counts.signups,
+        visitors: counts.visitors,
+      });
+      current.setUTCHours(current.getUTCHours() + 1);
+    }
+    return series;
+  } else {
+    // Group by date for weekly/monthly view
+    const countsByDate = new Map<
+      string,
+      { signups: number; visitors: number }
+    >();
+
+    leads.forEach((lead) => {
+      const date = lead.createdAt.toISOString().slice(0, 10);
+      const current = countsByDate.get(date) || { signups: 0, visitors: 0 };
+      countsByDate.set(date, { ...current, signups: current.signups + 1 });
+    });
+
+    sessions.forEach((session) => {
+      const date = session.createdAt.toISOString().slice(0, 10);
+      const current = countsByDate.get(date) || { signups: 0, visitors: 0 };
+      countsByDate.set(date, { ...current, visitors: current.visitors + 1 });
+    });
+
+    // Fill in missing dates
+    const series: AnalyticsTimeSeriesPoint[] = [];
+    const current = new Date(start);
+    for (let i = 0; i < days; i++) {
+      const dateStr = current.toISOString().slice(0, 10);
+      const counts = countsByDate.get(dateStr) || { signups: 0, visitors: 0 };
+      series.push({
+        date: dateStr,
+        signups: counts.signups,
+        visitors: counts.visitors,
+      });
+      current.setUTCDate(current.getUTCDate() + 1);
+    }
+    return series;
+  }
+}
+
+/**
+ * Get upcoming meetings for the user
+ */
+export async function getUpcomingMeetings(userId: string, days: number = 7) {
+  const end = new Date();
+  end.setDate(end.getDate() + days);
+  end.setHours(23, 59, 59, 999);
+
+  const meetings = await prisma.meeting.findMany({
+    where: {
+      campaign: { ownerId: userId },
+      startTime: {
+        gte: new Date(),
+        lte: end,
+      },
+    },
+    include: {
+      campaign: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+      lead: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: { startTime: "asc" },
+  });
+
+  return meetings;
+}
+
+/**
+ * Get top performing campaign
+ */
+export async function getTopPerformingCampaign(
+  userId: string
+): Promise<TopCampaignData | null> {
+  const campaigns = await prisma.campaign.findMany({
+    where: { ownerId: userId },
+    include: {
+      _count: {
+        select: {
+          leads: true,
+          sessions: true,
+          meetings: true,
+        },
+      },
+    },
+  });
+
+  if (campaigns.length === 0) return null;
+
+  // Sort by lead count (primary metric)
+  const sorted = campaigns.sort((a, b) => b._count.leads - a._count.leads);
+
+  const top = sorted[0];
+
+  return {
+    id: top.id,
+    name: top.name,
+    status: top.status,
+    signups: top._count.leads,
+    sessions: top._count.sessions,
+    meetings: top._count.meetings,
+  };
+}
+
+/**
+ * Get campaign status distribution
+ */
+export async function getCampaignStatusDistribution(
+  userId: string
+): Promise<CampaignStatusDistribution> {
+  const campaigns = await prisma.campaign.findMany({
+    where: { ownerId: userId },
+    select: { status: true },
+  });
+
+  return campaigns.reduce(
+    (acc, c) => {
+      const status = c.status.toLowerCase();
+      if (status === "active") acc.active++;
+      else if (status === "paused") acc.paused++;
+      else if (status === "completed") acc.completed++;
+      return acc;
+    },
+    { active: 0, paused: 0, completed: 0 }
+  );
+}
