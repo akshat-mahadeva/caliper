@@ -42,20 +42,19 @@ export default function AnalyticsSelector({
   const [open, setOpen] = React.useState(false);
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-4">
+    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
       <div className="flex items-center gap-2">
         <Select
           onValueChange={(v) => onTimeframeChange(v)}
           defaultValue={timeframe}
         >
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder="Last 7 days" />
+          <SelectTrigger className="w-full sm:w-[140px]">
+            <SelectValue placeholder="Weekly" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="7">Last 7 days</SelectItem>
-            <SelectItem value="30">Last 30 days</SelectItem>
-            <SelectItem value="180">Last 6 months</SelectItem>
-            <SelectItem value="365">Last 1 year</SelectItem>
+            <SelectItem value="7">Weekly</SelectItem>
+            <SelectItem value="30">Monthly</SelectItem>
+            <SelectItem value="365">Yearly</SelectItem>
             <SelectItem value="lifetime">Lifetime</SelectItem>
           </SelectContent>
         </Select>
@@ -63,7 +62,10 @@ export default function AnalyticsSelector({
 
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="outline" className="w-[220px] justify-between">
+          <Button
+            variant="outline"
+            className="w-full sm:w-[220px] justify-between"
+          >
             {selectedCampaignId
               ? campaigns.find((c) => c.id === selectedCampaignId)?.name
               : "All campaigns"}

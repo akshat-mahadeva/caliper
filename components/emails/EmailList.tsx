@@ -4,7 +4,14 @@ import React, { useState } from "react";
 import { CardContent } from "@/components/ui/card";
 import type { GmailMessage } from "@/types/google-email.type";
 import { Button } from "@/components/ui/button";
-import { Reply, ExternalLink } from "lucide-react";
+import { Reply, ExternalLink, Mail } from "lucide-react";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import {
   Dialog,
   DialogContent,
@@ -62,8 +69,18 @@ export default function EmailList({
 
   if (!emails.length)
     return (
-      <CardContent className="p-6 text-center text-sm text-muted-foreground">
-        No emails found.
+      <CardContent className="p-6">
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Mail />
+            </EmptyMedia>
+            <EmptyTitle>No Emails Found</EmptyTitle>
+            <EmptyDescription>
+              Your recent emails will appear here.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       </CardContent>
     );
 

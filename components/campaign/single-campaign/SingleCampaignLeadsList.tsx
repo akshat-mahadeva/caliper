@@ -11,6 +11,14 @@ import {
 import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import type { Lead } from "@/types/lead.type";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { UserCircle } from "lucide-react";
 
 interface SingleCampaignLeadsListProps {
   leads: Lead[];
@@ -95,9 +103,17 @@ export default function SingleCampaignLeadsList({
       </CardHeader>
       <CardContent>
         {leads.length === 0 ? (
-          <div className="text-center py-8 text-sm text-muted-foreground">
-            No leads yet. Share your campaign link to get started!
-          </div>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <UserCircle />
+              </EmptyMedia>
+              <EmptyTitle>No Leads Yet</EmptyTitle>
+              <EmptyDescription>
+                Share your campaign link to get started!
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <DataTable
             data={leads as unknown as Record<string, unknown>[]}

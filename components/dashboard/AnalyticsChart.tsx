@@ -39,54 +39,70 @@ export default function AnalyticsChart({
   footerText = "Trending up this period",
 }: Props) {
   const keys = Object.keys(chartConfig);
-  // Helper: aggregate points by a given bucket size (number of days)
-  function aggregateByDays(points: AnalyticsPoint[], bucketDays: number) {
-    if (bucketDays <= 1) return points;
-    const out: AnalyticsPoint[] = [];
-    const bucketStart = new Date(points[0].date);
-    bucketStart.setHours(0, 0, 0, 0);
-    let bucketSum: { signups: number; visitors: number; count: number } = {
-      signups: 0,
-      visitors: 0,
-      count: 0,
-    };
 
-    const pushBucket = (date: Date) => {
-      if (bucketSum.count === 0) return;
-      out.push({
-        date: date.toISOString().slice(0, 10),
-        signups: Math.round(bucketSum.signups / bucketSum.count),
-        visitors: Math.round(bucketSum.visitors / bucketSum.count),
-      });
-      bucketSum = { signups: 0, visitors: 0, count: 0 };
-    };
-
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i];
-      const d = new Date(p.date);
-      const diff = Math.floor(
-        (d.getTime() - bucketStart.getTime()) / (24 * 3600 * 1000)
-      );
-      if (diff >= bucketDays) {
-        pushBucket(bucketStart);
-        // advance bucketStart by multiples of bucketDays until it contains d
-        const advance = Math.floor(diff / bucketDays);
-        bucketStart.setDate(bucketStart.getDate() + advance * bucketDays);
-      }
-      bucketSum.signups += p.signups || 0;
-      bucketSum.visitors += p.visitors || 0;
-      bucketSum.count += 1;
-    }
-    pushBucket(bucketStart);
-    return out;
-  }
-
-  // Decide aggregation level based on length
+  // Aggregate data based on the number of data points for better performance
   const processed = React.useMemo(() => {
-    if (data.length <= 30) return data; // daily
-    if (data.length <= 120) return aggregateByDays(data, 3); // 3-day buckets
-    if (data.length <= 365) return aggregateByDays(data, 7); // weekly
-    return aggregateByDays(data, 14); // bi-weekly for very long series
+    if (!data || data.length === 0) return [];
+
+    // For small datasets (weekly or less), show all points
+    if (data.length <= 7) return data;
+
+    // For monthly (30 days), show daily
+    if (data.length <= 35) return data;
+
+    // For yearly (365 days), aggregate into weekly buckets
+    if (data.length > 35 && data.length <= 400) {
+      const weeklyData: AnalyticsPoint[] = [];
+      const bucketSize = 7; // 7 days per bucket
+
+      for (let i = 0; i < data.length; i += bucketSize) {
+        const bucket = data.slice(i, i + bucketSize);
+        if (bucket.length === 0) continue;
+
+        const totalSignups = bucket.reduce(
+          (sum, item) => sum + (item.signups || 0),
+          0
+        );
+        const totalVisitors = bucket.reduce(
+          (sum, item) => sum + (item.visitors || 0),
+          0
+        );
+
+        weeklyData.push({
+          date: bucket[0].date, // Use first date in bucket
+          signups: totalSignups, // Sum instead of average
+          visitors: totalVisitors, // Sum instead of average
+        });
+      }
+
+      return weeklyData;
+    }
+
+    // For lifetime (very large datasets), aggregate into monthly buckets
+    const monthlyData: AnalyticsPoint[] = [];
+    const bucketSize = 30;
+
+    for (let i = 0; i < data.length; i += bucketSize) {
+      const bucket = data.slice(i, i + bucketSize);
+      if (bucket.length === 0) continue;
+
+      const totalSignups = bucket.reduce(
+        (sum, item) => sum + (item.signups || 0),
+        0
+      );
+      const totalVisitors = bucket.reduce(
+        (sum, item) => sum + (item.visitors || 0),
+        0
+      );
+
+      monthlyData.push({
+        date: bucket[0].date,
+        signups: totalSignups, // Sum instead of average
+        visitors: totalVisitors, // Sum instead of average
+      });
+    }
+
+    return monthlyData;
   }, [data]);
 
   return (
@@ -136,6 +152,13 @@ export default function AnalyticsChart({
               minTickGap={32}
               tickFormatter={(value) => {
                 const date = new Date(value);
+                // Show month and day for weekly/monthly, month and year for yearly/lifetime
+                if (data.length > 100) {
+                  return date.toLocaleDateString("en-US", {
+                    month: "short",
+                    year: "2-digit",
+                  });
+                }
                 return date.toLocaleDateString("en-US", {
                   month: "short",
                   day: "numeric",
@@ -150,6 +173,7 @@ export default function AnalyticsChart({
                     return new Date(value).toLocaleDateString("en-US", {
                       month: "short",
                       day: "numeric",
+                      year: "numeric",
                     });
                   }}
                   indicator="dot"

@@ -4,6 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Calendar, Clock, Video, User, Loader2 } from "lucide-react";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { useUpcomingMeetings } from "@/hooks/use-analytics";
 import { useUser } from "@/hooks/use-user";
 
@@ -100,14 +107,17 @@ const MeetingsNotifier = () => {
 
   if (upcomingMeetings.length === 0) {
     return (
-      <Card className="border-dashed">
-        <CardContent className="py-12 text-center">
-          <Calendar className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
-          <p className="text-sm text-muted-foreground">
-            No upcoming meetings scheduled
-          </p>
-        </CardContent>
-      </Card>
+      <Empty className="border border-dashed">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Calendar />
+          </EmptyMedia>
+          <EmptyTitle>No Upcoming Meetings</EmptyTitle>
+          <EmptyDescription>
+            Your scheduled meetings will appear here.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
 

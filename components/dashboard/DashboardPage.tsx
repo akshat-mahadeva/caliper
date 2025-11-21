@@ -15,6 +15,13 @@ import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Pie, PieChart } from "recharts";
 import {
   Tooltip,
@@ -461,6 +468,19 @@ const DashboardPage = () => {
                   <div className="py-8 flex items-center justify-center">
                     <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                   </div>
+                ) : recentLeads.length === 0 ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <Users />
+                      </EmptyMedia>
+                      <EmptyTitle>No Recent Signups</EmptyTitle>
+                      <EmptyDescription>
+                        When leads sign up through your campaigns, they&apos;ll
+                        appear here.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
                 ) : (
                   <DataTable
                     data={recentLeads}
@@ -670,6 +690,19 @@ const DashboardPage = () => {
               <div className="py-8 flex items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
+            ) : campaigns.length === 0 ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Target />
+                  </EmptyMedia>
+                  <EmptyTitle>No Campaigns Yet</EmptyTitle>
+                  <EmptyDescription>
+                    Create your first campaign to start collecting leads and
+                    tracking performance.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             ) : (
               <DataTable
                 data={campaigns}

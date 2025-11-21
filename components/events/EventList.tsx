@@ -1,8 +1,15 @@
 import React from "react";
 import { CardContent } from "@/components/ui/card";
 import EventActions from "./EventActions";
-import { Users, ExternalLink } from "lucide-react";
+import { Users, ExternalLink, Calendar } from "lucide-react";
 import type { CalendarEvent } from "@/types/google-calendar.type";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 
 interface EventListProps {
   events: CalendarEvent[];
@@ -33,8 +40,18 @@ export default function EventList({
 
   if (!events || events.length === 0) {
     return (
-      <CardContent className="p-6 text-center text-sm text-muted-foreground">
-        No events found.
+      <CardContent className="p-6">
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Calendar />
+            </EmptyMedia>
+            <EmptyTitle>No Events Found</EmptyTitle>
+            <EmptyDescription>
+              Your upcoming calendar events will appear here.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       </CardContent>
     );
   }

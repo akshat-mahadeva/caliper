@@ -12,7 +12,14 @@ import {
 import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Target } from "lucide-react";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { useCampaigns } from "@/hooks/use-campaign";
 import { useUser } from "@/hooks/use-user";
 import CreateCampaignForm from "./CreateCampaignForm";
@@ -129,8 +136,18 @@ export default function ListCampaignsComponent() {
             Failed to load campaigns.
           </div>
         ) : items.length === 0 ? (
-          <div className="p-6 text-center text-sm text-muted-foreground">
-            No campaigns found. Create your first campaign to get started!
+          <div className="p-6">
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Target />
+                </EmptyMedia>
+                <EmptyTitle>No Campaigns Found</EmptyTitle>
+                <EmptyDescription>
+                  Create your first campaign to get started!
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           </div>
         ) : (
           <div className="p-5">
