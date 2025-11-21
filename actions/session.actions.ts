@@ -1,18 +1,23 @@
 "use server";
 
 import { prisma } from "@/lib/db";
-import type { CreateSessionInput } from "@/types/session.type";
+import { validateOrThrow } from "@/lib/validations";
+import {
+  createSessionSchema,
+  updateSessionLeadSchema,
+} from "@/lib/validations";
 
-export async function createSession(input: CreateSessionInput) {
+export async function createSession(input: unknown) {
+  const validated = validateOrThrow(createSessionSchema, input);
   const session = await prisma.session.create({
     data: {
-      campaignId: input.campaignId,
-      device: input.device,
-      userAgent: input.userAgent,
-      referrer: input.referrer,
-      utmSource: input.utmSource,
-      utmMedium: input.utmMedium,
-      utmCampaign: input.utmCampaign,
+      campaignId: validated.campaignId,
+      device: validated.device,
+      userAgent: validated.userAgent,
+      referrer: validated.referrer,
+      utmSource: validated.utmSource,
+      utmMedium: validated.utmMedium,
+      utmCampaign: validated.utmCampaign,
     },
   });
   return session;
@@ -81,7 +86,8 @@ export async function getSessionStats(campaignId: string) {
   };
 }
 
-export async function updateSessionLead(sessionId: string, leadId: string) {
+export async function updateSessionLead(input: unknown) {
+  const { sessionId, leadId } = validateOrThrow(updateSessionLeadSchema, input);
   return await prisma.session.update({
     where: { id: sessionId },
     data: { leadId },

@@ -64,7 +64,7 @@ export function useUpdateLeadPriority() {
   const qc = useQueryClient();
   return useMutation<Lead, Error, { leadId: string; score: number }>({
     mutationFn: async ({ leadId, score }) => {
-      const res = await updateLeadPriority(leadId, score);
+      const res = await updateLeadPriority({ leadId, score });
       return {
         ...res,
         createdAt: new Date(res.createdAt).toISOString(),
@@ -118,7 +118,7 @@ export function useLeadSignupTimeSeries(
       const { getLeadSignupTimeSeries } = await import(
         "@/actions/lead.actions"
       );
-      return await getLeadSignupTimeSeries(campaignId, days);
+      return await getLeadSignupTimeSeries({ campaignId, days });
     },
     enabled: !!campaignId,
     staleTime: 1000 * 60 * 2,

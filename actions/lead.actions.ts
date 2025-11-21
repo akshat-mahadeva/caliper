@@ -1,16 +1,24 @@
 "use server";
 
 import { prisma } from "@/lib/db";
-import type { CreateLeadInput, UpdateLeadInput } from "@/types/lead.type";
+import { validateOrThrow } from "@/lib/validations";
+import {
+  createLeadSchema,
+  updateLeadSchema,
+  leadIdSchema,
+  priorityScoreSchema,
+  leadSignupTimeSeriesSchema,
+} from "@/lib/validations";
 
-export async function createLead(input: CreateLeadInput) {
+export async function createLead(input: unknown) {
+  const validated = validateOrThrow(createLeadSchema, input);
   const lead = await prisma.lead.create({
     data: {
-      campaignId: input.campaignId,
-      name: input.name,
-      email: input.email,
-      phone: input.phone,
-      priorityScore: input.priorityScore ?? 0,
+      campaignId: validated.campaignId,
+      name: validated.name,
+      email: validated.email,
+      phone: validated.phone,
+      priorityScore: validated.priorityScore ?? 0,
       status: "new",
     },
   });
@@ -49,36 +57,42 @@ export async function getLeadsByCampaign(
   return { items, nextCursor };
 }
 
-export async function updateLeadPriority(leadId: string, score: number) {
+export async function updateLeadPriority(input: unknown) {
+  const { leadId, score } = validateOrThrow(priorityScoreSchema, input);
   return await prisma.lead.update({
     where: { id: leadId },
     data: { priorityScore: score },
   });
 }
 
-export async function updateLead(leadId: string, data: UpdateLeadInput) {
+export async function updateLead(leadId: unknown, data: unknown) {
+  const validatedId = validateOrThrow(leadIdSchema, leadId);
+  const validated = validateOrThrow(updateLeadSchema, data);
+
   const updates: Partial<Record<string, unknown>> = {};
-  if (data.name !== undefined) updates.name = data.name;
-  if (data.email !== undefined) updates.email = data.email;
-  if (data.phone !== undefined) updates.phone = data.phone;
-  if (data.priorityScore !== undefined)
-    updates.priorityScore = data.priorityScore;
-  if (data.status !== undefined) updates.status = data.status;
+  if (validated.name !== undefined) updates.name = validated.name;
+  if (validated.email !== undefined) updates.email = validated.email;
+  if (validated.phone !== undefined) updates.phone = validated.phone;
+  if (validated.priorityScore !== undefined)
+    updates.priorityScore = validated.priorityScore;
+  if (validated.status !== undefined) updates.status = validated.status;
 
   return await prisma.lead.update({
-    where: { id: leadId },
+    where: { id: validatedId },
     data: updates,
   });
 }
 
-export async function deleteLead(leadId: string) {
-  return await prisma.lead.delete({ where: { id: leadId } });
+export async function deleteLead(leadId: unknown) {
+  const validatedId = validateOrThrow(leadIdSchema, leadId);
+  return await prisma.lead.delete({ where: { id: validatedId } });
 }
 
-export async function getLeadSignupTimeSeries(
-  campaignId: string,
-  days: number = 30
-) {
+export async function getLeadSignupTimeSeries(input: unknown) {
+  const { campaignId, days = 30 } = validateOrThrow(
+    leadSignupTimeSeriesSchema,
+    input
+  );
   const isHourly = days === 1;
 
   // Calculate date range in UTC to match database timestamps

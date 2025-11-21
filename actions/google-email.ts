@@ -2,10 +2,17 @@
 "use server";
 
 import { getAccessToken } from "./user.actions";
+import { validateOrThrow } from "@/lib/validations";
+import {
+  sendEmailSchema,
+  listEmailsSchema,
+  emailIdSchema,
+  emailFormatSchema,
+  modifyLabelsSchema,
+} from "@/lib/validations";
 import type {
   GmailMessage,
   GmailListResponse,
-  SendEmailParams,
   SendEmailResponse,
   GmailLabel,
   PaginatedEmailResponse,
@@ -25,12 +32,11 @@ function base64UrlEncode(input: string) {
 }
 
 /** Send email (POST /messages/send) */
-export async function sendEmail({
-  to,
-  subject,
-  htmlBody,
-  textBody,
-}: SendEmailParams): Promise<SendEmailResponse> {
+export async function sendEmail(input: unknown): Promise<SendEmailResponse> {
+  const { to, subject, htmlBody, textBody } = validateOrThrow(
+    sendEmailSchema,
+    input
+  );
   const accessToken = await getAccessToken();
 
   const message = [
@@ -63,23 +69,23 @@ export async function sendEmail({
 }
 
 /** List messages (returns detailed messages with pagination) */
-export async function listEmails(params?: {
-  q?: string;
-  pageToken?: string;
-  labelIds?: string[];
-  maxResults?: number;
-}): Promise<PaginatedEmailResponse> {
+export async function listEmails(
+  params?: unknown
+): Promise<PaginatedEmailResponse> {
+  const validated = params
+    ? validateOrThrow(listEmailsSchema, params)
+    : undefined;
   const token = await getAccessToken();
 
   // 1) list message ids
   const listUrl = new URL(`${GMAIL_API_BASE}/messages`);
-  if (params?.q) listUrl.searchParams.set("q", params.q);
-  if (params?.labelIds)
-    listUrl.searchParams.set("labelIds", params.labelIds.join(","));
-  if (params?.pageToken)
-    listUrl.searchParams.set("pageToken", params.pageToken);
-  if (params?.maxResults)
-    listUrl.searchParams.set("maxResults", String(params.maxResults));
+  if (validated?.q) listUrl.searchParams.set("q", validated.q);
+  if (validated?.labelIds)
+    listUrl.searchParams.set("labelIds", validated.labelIds.join(","));
+  if (validated?.pageToken)
+    listUrl.searchParams.set("pageToken", validated.pageToken);
+  if (validated?.maxResults)
+    listUrl.searchParams.set("maxResults", String(validated.maxResults));
 
   const listRes = await fetch(listUrl.toString(), {
     headers: { Authorization: `Bearer ${token}` },
@@ -96,7 +102,7 @@ export async function listEmails(params?: {
   const ids = listJson.messages ?? [];
 
   // 2) fetch each message details in parallel (limit for safety)
-  const limit = params?.maxResults ?? 10;
+  const limit = validated?.maxResults ?? 10;
   const slice = ids.slice(0, limit);
 
   const details = await Promise.all(
@@ -130,9 +136,11 @@ export async function listEmails(params?: {
 
 /** get full message by id */
 export async function getEmailById(
-  messageId: string,
-  format: "full" | "metadata" | "minimal" = "full"
+  messageId: unknown,
+  format: unknown = "full"
 ): Promise<GmailMessage> {
+  const validatedId = validateOrThrow(emailIdSchema, messageId);
+  const validatedFormat = validateOrThrow(emailFormatSchema, format);
   const token = await getAccessToken();
   const res = await fetch(
     `${GMAIL_API_BASE}/messages/${messageId}?format=${format}`,
@@ -167,14 +175,11 @@ export async function getLabels(): Promise<GmailLabel[]> {
 }
 
 /** Modify labels on a message (add/remove) */
-export async function modifyMessageLabels(params: {
-  messageId: string;
-  addLabelIds?: string[];
-  removeLabelIds?: string[];
-}): Promise<void> {
+export async function modifyMessageLabels(params: unknown): Promise<void> {
+  const validated = validateOrThrow(modifyLabelsSchema, params);
   const token = await getAccessToken();
   const res = await fetch(
-    `${GMAIL_API_BASE}/messages/${params.messageId}/modify`,
+    `${GMAIL_API_BASE}/messages/${validated.messageId}/modify`,
     {
       method: "POST",
       headers: {
@@ -182,8 +187,8 @@ export async function modifyMessageLabels(params: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        addLabelIds: params.addLabelIds ?? [],
-        removeLabelIds: params.removeLabelIds ?? [],
+        addLabelIds: validated.addLabelIds ?? [],
+        removeLabelIds: validated.removeLabelIds ?? [],
       }),
     }
   );
@@ -196,18 +201,21 @@ export async function modifyMessageLabels(params: {
 }
 
 /** Mark a message as read (remove UNREAD label) */
-export async function markAsRead(messageId: string): Promise<void> {
+export async function markAsRead(messageId: unknown): Promise<void> {
+  const validatedId = validateOrThrow(emailIdSchema, messageId);
   // Most accounts use "UNREAD" label; remove it.
-  await modifyMessageLabels({ messageId, removeLabelIds: ["UNREAD"] });
+  await modifyMessageLabels({
+    messageId: validatedId,
+    removeLabelIds: ["UNREAD"],
+  });
 }
 
 /** Convenience search wrapper — returns full metadata for top results */
-export async function searchEmails(params?: {
-  q?: string;
-  labelIds?: string[];
-  maxResults?: number;
-}): Promise<GmailMessage[]> {
+export async function searchEmails(params?: unknown): Promise<GmailMessage[]> {
+  const validated = params
+    ? validateOrThrow(listEmailsSchema, params)
+    : undefined;
   // re-use listEmails (which already gets metadata headers)
-  const result = await listEmails(params);
+  const result = await listEmails(validated);
   return result.messages;
 }

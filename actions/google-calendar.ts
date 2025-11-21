@@ -1,44 +1,50 @@
 "use server";
 
 import { getAccessToken } from "./user.actions";
+import { validateOrThrow } from "@/lib/validations";
+import {
+  createEventSchema,
+  updateEventSchema,
+  deleteEventSchema,
+  getEventByIdSchema,
+  listEventsSchema,
+  freeBusySchema,
+  listEventsFilteredSchema,
+} from "@/lib/validations";
 import type {
-  CreateEventParams,
-  UpdateEventParams,
-  DeleteEventParams,
-  GetEventByIdParams,
   GoogleCalendarEvent,
-  FreeBusyRequest,
   FreeBusyResponse,
   PaginatedEventsResponse,
 } from "@/types/google-calendar.type";
 
 const GOOGLE_CALENDAR_API = process.env.GOOGLE_CALENDAR_API;
 
-export async function getEvents(params?: {
-  maxResults?: number;
-  pageToken?: string;
-  upcomingOnly?: boolean;
-  allEvents?: boolean;
-}): Promise<PaginatedEventsResponse> {
+export async function getEvents(
+  params?: unknown
+): Promise<PaginatedEventsResponse> {
+  const validated = params
+    ? validateOrThrow(listEventsSchema, params)
+    : undefined;
   const accessToken = await getAccessToken();
   const url = new URL(`${GOOGLE_CALENDAR_API}/calendars/primary/events`);
 
   // Filter for upcoming events only if flag is set
-  if (params?.upcomingOnly) {
+  if (validated?.upcomingOnly) {
     url.searchParams.set("timeMin", new Date().toISOString());
     url.searchParams.set("singleEvents", "true");
     url.searchParams.set("orderBy", "startTime");
   }
 
   // For all events (including past), set orderBy to updated to get most recent
-  if (params?.allEvents) {
+  if (validated?.allEvents) {
     url.searchParams.set("singleEvents", "true");
     url.searchParams.set("orderBy", "updated");
   }
 
-  if (params?.maxResults)
-    url.searchParams.set("maxResults", String(params.maxResults));
-  if (params?.pageToken) url.searchParams.set("pageToken", params.pageToken);
+  if (validated?.maxResults)
+    url.searchParams.set("maxResults", String(validated.maxResults));
+  if (validated?.pageToken)
+    url.searchParams.set("pageToken", validated.pageToken);
 
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -53,9 +59,10 @@ export async function getEvents(params?: {
   };
 }
 
-export async function getEventById({
-  eventId,
-}: GetEventByIdParams): Promise<GoogleCalendarEvent> {
+export async function getEventById(
+  input: unknown
+): Promise<GoogleCalendarEvent> {
+  const { eventId } = validateOrThrow(getEventByIdSchema, input);
   const accessToken = await getAccessToken();
   const res = await fetch(
     `${GOOGLE_CALENDAR_API}/calendars/primary/events/${eventId}`,
@@ -69,9 +76,10 @@ export async function getEventById({
 }
 
 export async function createEvent(
-  data: CreateEventParams
+  data: unknown
 ): Promise<{ success: boolean; event?: GoogleCalendarEvent; error?: string }> {
   try {
+    const validated = validateOrThrow(createEventSchema, data);
     const accessToken = await getAccessToken();
     const res = await fetch(`${GOOGLE_CALENDAR_API}/calendars/primary/events`, {
       method: "POST",
@@ -80,17 +88,17 @@ export async function createEvent(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        summary: data.summary,
-        description: data.description,
+        summary: validated.summary,
+        description: validated.description,
         start: {
-          dateTime: data.start,
+          dateTime: validated.start,
           timeZone: "Asia/Kolkata", // ✅ ADD THIS
         },
         end: {
-          dateTime: data.end,
+          dateTime: validated.end,
           timeZone: "Asia/Kolkata", // ✅ ADD THIS
         },
-        attendees: data.attendees?.map((email) => ({ email })),
+        attendees: validated.attendees?.map((email) => ({ email })),
       }),
     });
 
@@ -110,20 +118,20 @@ export async function createEvent(
   }
 }
 
-export async function updateEvent({
-  eventId,
-  updates,
-}: UpdateEventParams): Promise<GoogleCalendarEvent> {
+export async function updateEvent(
+  input: unknown
+): Promise<GoogleCalendarEvent> {
+  const validated = validateOrThrow(updateEventSchema, input);
   const accessToken = await getAccessToken();
   const res = await fetch(
-    `${GOOGLE_CALENDAR_API}/calendars/primary/events/${eventId}`,
+    `${GOOGLE_CALENDAR_API}/calendars/primary/events/${validated.eventId}`,
     {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(updates),
+      body: JSON.stringify(validated.updates),
     }
   );
 
@@ -131,9 +139,8 @@ export async function updateEvent({
   return res.json();
 }
 
-export async function deleteEvent({
-  eventId,
-}: DeleteEventParams): Promise<void> {
+export async function deleteEvent(input: unknown): Promise<void> {
+  const { eventId } = validateOrThrow(deleteEventSchema, input);
   const accessToken = await getAccessToken();
   const res = await fetch(
     `${GOOGLE_CALENDAR_API}/calendars/primary/events/${eventId}`,
@@ -146,47 +153,41 @@ export async function deleteEvent({
   if (!res.ok) throw new Error("Failed to delete event");
 }
 
-export async function listEventsFilteredDynamic(params?: {
-  timeMin?: string; // ISO
-  timeMax?: string; // ISO
-  q?: string;
-  singleEvents?: boolean;
-  maxResults?: number;
-  orderBy?: "startTime" | "updated";
-  showDeleted?: boolean;
-  showHiddenInvitations?: boolean;
-  privateExtendedProperty?: string;
-  sharedExtendedProperty?: string;
-  pageToken?: string;
-}): Promise<PaginatedEventsResponse> {
+export async function listEventsFilteredDynamic(
+  params?: unknown
+): Promise<PaginatedEventsResponse> {
+  const validated = params
+    ? validateOrThrow(listEventsFilteredSchema, params)
+    : undefined;
   const accessToken = await getAccessToken();
   const url = new URL(`${GOOGLE_CALENDAR_API}/calendars/primary/events`);
-  if (params?.timeMin) url.searchParams.set("timeMin", params.timeMin);
-  if (params?.timeMax) url.searchParams.set("timeMax", params.timeMax);
-  if (params?.q) url.searchParams.set("q", params.q);
-  if (params?.singleEvents !== undefined)
-    url.searchParams.set("singleEvents", String(!!params.singleEvents));
-  if (params?.maxResults)
-    url.searchParams.set("maxResults", String(params.maxResults));
-  if (params?.orderBy) url.searchParams.set("orderBy", params.orderBy);
-  if (params?.showDeleted !== undefined)
-    url.searchParams.set("showDeleted", String(params.showDeleted));
-  if (params?.showHiddenInvitations !== undefined)
+  if (validated?.timeMin) url.searchParams.set("timeMin", validated.timeMin);
+  if (validated?.timeMax) url.searchParams.set("timeMax", validated.timeMax);
+  if (validated?.q) url.searchParams.set("q", validated.q);
+  if (validated?.singleEvents !== undefined)
+    url.searchParams.set("singleEvents", String(!!validated.singleEvents));
+  if (validated?.maxResults)
+    url.searchParams.set("maxResults", String(validated.maxResults));
+  if (validated?.orderBy) url.searchParams.set("orderBy", validated.orderBy);
+  if (validated?.showDeleted !== undefined)
+    url.searchParams.set("showDeleted", String(validated.showDeleted));
+  if (validated?.showHiddenInvitations !== undefined)
     url.searchParams.set(
       "showHiddenInvitations",
-      String(params.showHiddenInvitations)
+      String(validated.showHiddenInvitations)
     );
-  if (params?.privateExtendedProperty)
+  if (validated?.privateExtendedProperty)
     url.searchParams.set(
       "privateExtendedProperty",
-      params.privateExtendedProperty
+      validated.privateExtendedProperty
     );
-  if (params?.sharedExtendedProperty)
+  if (validated?.sharedExtendedProperty)
     url.searchParams.set(
       "sharedExtendedProperty",
-      params.sharedExtendedProperty
+      validated.sharedExtendedProperty
     );
-  if (params?.pageToken) url.searchParams.set("pageToken", params.pageToken);
+  if (validated?.pageToken)
+    url.searchParams.set("pageToken", validated.pageToken);
 
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -206,9 +207,8 @@ export async function listEventsFilteredDynamic(params?: {
 /** freeBusy: check availability for a set of calendars (attendees)
  * items: [{ id: 'primary' } | { id: 'attendeeEmail' }]
  */
-export async function freeBusy(
-  params: FreeBusyRequest
-): Promise<FreeBusyResponse> {
+export async function freeBusy(params: unknown): Promise<FreeBusyResponse> {
+  const validated = validateOrThrow(freeBusySchema, params);
   const accessToken = await getAccessToken();
   const res = await fetch(`${GOOGLE_CALENDAR_API}/freeBusy`, {
     method: "POST",
@@ -216,7 +216,7 @@ export async function freeBusy(
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(params),
+    body: JSON.stringify(validated),
   });
 
   if (!res.ok) {

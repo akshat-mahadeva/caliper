@@ -5,6 +5,14 @@ import { UserProfile } from "@/types/user.type";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { validateOrThrow } from "@/lib/validations";
+import {
+  userProfileSchema,
+  userIdSchema,
+  emailSchema,
+  updateTimezoneSchema,
+  updateUserProfileSchema,
+} from "@/lib/validations";
 
 // ============================================
 // TOKEN MANAGEMENT
@@ -95,14 +103,7 @@ export async function getAccessToken() {
               },
             });
 
-            // Update cookie
-            cookieStore.set("google_access_token", refreshed.accessToken, {
-              httpOnly: true,
-              secure: process.env.NODE_ENV === "production",
-              path: "/",
-              expires: expiryDate,
-            });
-
+            // Return refreshed token (cookie will be updated on next auth callback)
             token = refreshed.accessToken;
           } else {
             console.error("Failed to refresh token");
@@ -148,15 +149,7 @@ export async function getAccessToken() {
       });
     }
 
-    // Update cookie
-    const expiryDate = new Date(Date.now() + refreshed.expiresIn * 1000);
-    cookieStore.set("google_access_token", refreshed.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      expires: expiryDate,
-    });
-
+    // Return refreshed token (cookie will be updated on next auth callback)
     return refreshed.accessToken;
   } catch (error) {
     console.error("Error validating/refreshing token:", error);
@@ -186,15 +179,9 @@ export async function getProfileFromToken(): Promise<UserProfile> {
  * Create or update user in database after Google OAuth
  * This is called during the auth callback
  */
-export async function upsertUserFromGoogle(data: {
-  email: string;
-  name?: string;
-  picture?: string;
-  googleId?: string;
-  accessToken?: string;
-  refreshToken?: string;
-  expiresIn?: number;
-}) {
+export async function upsertUserFromGoogle(data: unknown) {
+  const validated = validateOrThrow(userProfileSchema, data);
+
   const {
     email,
     name,
@@ -203,7 +190,7 @@ export async function upsertUserFromGoogle(data: {
     accessToken,
     refreshToken,
     expiresIn,
-  } = data;
+  } = validated;
 
   // Calculate token expiry if provided
   const tokenExpiry = expiresIn
@@ -240,18 +227,20 @@ export async function upsertUserFromGoogle(data: {
 /**
  * Get user by email
  */
-export async function getUserByEmail(email: string) {
+export async function getUserByEmail(email: unknown) {
+  const validatedEmail = validateOrThrow(emailSchema, email);
   return await prisma.user.findUnique({
-    where: { email },
+    where: { email: validatedEmail },
   });
 }
 
 /**
  * Get user by ID
  */
-export async function getUserById(id: string) {
+export async function getUserById(id: unknown) {
+  const validatedId = validateOrThrow(userIdSchema, id);
   return await prisma.user.findUnique({
-    where: { id },
+    where: { id: validatedId },
   });
 }
 
@@ -272,7 +261,8 @@ export async function getCurrentUser() {
 /**
  * Update user timezone
  */
-export async function updateUserTimezone(userId: string, timezone: string) {
+export async function updateUserTimezone(input: unknown) {
+  const { userId, timezone } = validateOrThrow(updateTimezoneSchema, input);
   return await prisma.user.update({
     where: { id: userId },
     data: { timezone },
@@ -282,17 +272,13 @@ export async function updateUserTimezone(userId: string, timezone: string) {
 /**
  * Update user profile
  */
-export async function updateUserProfile(
-  userId: string,
-  data: {
-    name?: string;
-    timezone?: string;
-  }
-) {
+export async function updateUserProfile(userId: unknown, data: unknown) {
+  const validatedId = validateOrThrow(userIdSchema, userId);
+  const validated = validateOrThrow(updateUserProfileSchema, data);
   return await prisma.user.update({
-    where: { id: userId },
+    where: { id: validatedId },
     data: {
-      ...data,
+      ...validated,
       updatedAt: new Date(),
     },
   });
