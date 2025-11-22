@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { getAccessToken } from "./user.actions";
 import type {
   DashboardMetrics,
   CampaignWithCounts,
@@ -261,40 +262,90 @@ export async function getAnalyticsTimeSeries(
 }
 
 /**
- * Get upcoming meetings for the user
+ * Get upcoming meetings from Google Calendar (directly, not from DB)
  */
 export async function getUpcomingMeetings(userId: string, days: number = 7) {
-  const end = new Date();
-  end.setDate(end.getDate() + days);
-  end.setHours(23, 59, 59, 999);
+  try {
+    const accessToken = await getAccessToken();
 
-  const meetings = await prisma.meeting.findMany({
-    where: {
-      campaign: { ownerId: userId },
-      startTime: {
-        gte: new Date(),
-        lte: end,
-      },
-    },
-    include: {
-      campaign: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-      lead: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-    },
-    orderBy: { startTime: "asc" },
-  });
+    const end = new Date();
+    end.setDate(end.getDate() + days);
+    end.setHours(23, 59, 59, 999);
 
-  return meetings;
+    const url = new URL(
+      `${process.env.GOOGLE_CALENDAR_API}/calendars/primary/events`
+    );
+    url.searchParams.set("timeMin", new Date().toISOString());
+    url.searchParams.set("timeMax", end.toISOString());
+    url.searchParams.set("singleEvents", "true");
+    url.searchParams.set("orderBy", "startTime");
+    url.searchParams.set("maxResults", "50");
+
+    const res = await fetch(url.toString(), {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      console.error(
+        "[MEETINGS] Failed to fetch from Google Calendar:",
+        res.status
+      );
+      return [];
+    }
+
+    const data = await res.json();
+    const events = data.items || [];
+
+    // Transform Google Calendar events to match UpcomingMeeting type
+    const meetings = events
+      .filter((event: unknown) => {
+        const e = event as Record<string, unknown>;
+        return (
+          e.start &&
+          typeof e.start === "object" &&
+          (e.start as Record<string, unknown>).dateTime
+        );
+      })
+      .map((event: unknown) => {
+        const e = event as Record<string, unknown>;
+        const start = e.start as Record<string, unknown>;
+        const end = e.end as Record<string, unknown>;
+        const attendees = (e.attendees as Array<Record<string, unknown>>) || [];
+        const firstAttendee = attendees[0];
+
+        return {
+          id: (e.id as string) || "",
+          campaignId: "", // Not tracked in Google Calendar
+          leadId: null,
+          startTime: start.dateTime as string,
+          endTime: end.dateTime as string,
+          googleEventId: (e.id as string) || null,
+          createdAt: (e.created as string) || new Date().toISOString(),
+          campaign: {
+            id: "",
+            name: "Google Calendar",
+          },
+          lead: firstAttendee
+            ? {
+                id: "",
+                name:
+                  (firstAttendee.displayName as string) ||
+                  (firstAttendee.email as string) ||
+                  "Unknown",
+                email: (firstAttendee.email as string) || null,
+              }
+            : null,
+          title: (e.summary as string) || "Untitled Meeting",
+          meetLink: (e.hangoutLink as string) || (e.htmlLink as string) || null,
+        };
+      });
+
+    return meetings;
+  } catch (error) {
+    console.error("[MEETINGS] Error fetching from Google Calendar:", error);
+    return [];
+  }
 }
 
 /**
