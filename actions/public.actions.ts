@@ -56,13 +56,26 @@ async function refreshGoogleToken(refreshToken: string) {
     oauth2Client.setCredentials({ refresh_token: refreshToken });
     const { credentials } = await oauth2Client.refreshAccessToken();
 
+    // CORRECT: Use Google's actual expiry time (typically 1 hour from now)
+    // Google returns expiry_date in milliseconds (or we default to 1 hour)
+    const expiresIn = credentials.expiry_date
+      ? credentials.expiry_date
+      : Date.now() + 3600 * 1000; // Default to 1 hour if not provided
+
     return {
       accessToken: credentials.access_token!,
-      // Set token expiry to 30 days from now (instead of Google's default 1 hour)
-      tokenExpiry: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      tokenExpiry: new Date(expiresIn), // Google's actual expiry (~1 hour)
     };
   } catch (error) {
     console.error("Error refreshing Google token:", error);
+
+    // Check if refresh token is invalid/revoked
+    if (error instanceof Error && error.message?.includes("invalid_grant")) {
+      console.error(
+        "[TOKEN ERROR] Refresh token invalid - user must re-authenticate"
+      );
+    }
+
     throw new Error("Failed to refresh authentication token");
   }
 }
@@ -72,44 +85,67 @@ export async function getCampaignOwnerTokens(campaignId: string) {
   try {
     const campaign = await prisma.campaign.findUnique({
       where: { id: campaignId },
-      include: {
-        user: {
-          select: {
-            id: true,
-            accessToken: true,
-            refreshToken: true,
-            tokenExpiry: true,
-            email: true,
-          },
-        },
+      select: {
+        ownerId: true,
       },
     });
 
-    if (!campaign?.user) {
+    if (!campaign?.ownerId) {
+      console.error(
+        "[TOKEN ERROR] Campaign or ownerId not found for campaignId:",
+        campaignId
+      );
       return null;
     }
 
-    const {
-      id: userId,
-      accessToken,
-      refreshToken,
+    // Fetch the owner user directly using ownerId
+    const owner = await prisma.user.findUnique({
+      where: { id: campaign.ownerId },
+      select: {
+        id: true,
+        accessToken: true,
+        refreshToken: true,
+        tokenExpiry: true,
+        email: true,
+      },
+    });
+
+    if (!owner) {
+      console.error(
+        "[TOKEN ERROR] Owner user not found for ownerId:",
+        campaign.ownerId
+      );
+      return null;
+    }
+
+    const { id: userId, accessToken, refreshToken, tokenExpiry, email } = owner;
+
+    console.log("[TOKEN DEBUG] User data:", {
+      userId,
+      hasAccessToken: !!accessToken,
+      hasRefreshToken: !!refreshToken,
       tokenExpiry,
       email,
-    } = campaign.user;
+    });
 
     // Check if refresh token exists
     if (!refreshToken) {
-      console.error("No refresh token found for user:", userId);
+      console.error("[TOKEN ERROR] No refresh token found for user:", userId);
       return null;
     }
 
-    // Check if token is expired or will expire in next 5 minutes
+    // Check if token is expired, missing, or will expire in next 5 minutes
     const now = new Date();
     const expiryBuffer = new Date(now.getTime() + 5 * 60 * 1000); // 5 min buffer
 
-    if (!tokenExpiry || tokenExpiry < expiryBuffer) {
-      // Token expired or expiring soon - refresh it
-      console.log("Token expired or expiring soon, refreshing...");
+    const shouldRefresh =
+      !accessToken || !tokenExpiry || tokenExpiry < expiryBuffer;
+
+    if (shouldRefresh) {
+      // Token expired, missing, or expiring soon - refresh it
+      console.log(
+        `[TOKEN REFRESH] User ${userId} - Current expiry: ${tokenExpiry}, Now: ${now}, Buffer: ${expiryBuffer}`
+      );
 
       const refreshed = await refreshGoogleToken(refreshToken);
 
@@ -122,6 +158,10 @@ export async function getCampaignOwnerTokens(campaignId: string) {
         },
       });
 
+      console.log(
+        `[TOKEN REFRESH] Success! New expiry: ${refreshed.tokenExpiry}`
+      );
+
       return {
         accessToken: refreshed.accessToken,
         refreshToken: refreshToken,
@@ -131,9 +171,12 @@ export async function getCampaignOwnerTokens(campaignId: string) {
     }
 
     // Token still valid - return existing token
+    console.log(
+      `[TOKEN] Using existing valid token for user ${userId}. Expires: ${tokenExpiry}`
+    );
     return { accessToken, refreshToken, tokenExpiry, email };
   } catch (error) {
-    console.error("Error fetching owner tokens:", error);
+    console.error("[TOKEN ERROR] Error fetching owner tokens:", error);
     return null;
   }
 }
@@ -146,7 +189,13 @@ export async function checkOwnerAvailability(
 ) {
   try {
     const tokens = await getCampaignOwnerTokens(campaignId);
-    if (!tokens) return { success: false, message: "Owner tokens not found" };
+    if (!tokens) {
+      return {
+        success: false,
+        message:
+          "Owner authentication required. Please ask the campaign owner to log in again.",
+      };
+    }
 
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
@@ -196,7 +245,13 @@ export async function bookMeetingForCampaign(
 ) {
   try {
     const tokens = await getCampaignOwnerTokens(campaignId);
-    if (!tokens) return { success: false, message: "Owner tokens not found" };
+    if (!tokens) {
+      return {
+        success: false,
+        message:
+          "Owner authentication required. Please ask the campaign owner to log in again.",
+      };
+    }
 
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
@@ -328,7 +383,13 @@ export async function rescheduleMeetingForCampaign(
 ) {
   try {
     const tokens = await getCampaignOwnerTokens(campaignId);
-    if (!tokens) return { success: false, message: "Owner tokens not found" };
+    if (!tokens) {
+      return {
+        success: false,
+        message:
+          "Owner authentication required. Please ask the campaign owner to log in again.",
+      };
+    }
 
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
@@ -522,7 +583,13 @@ export async function sendEmailFromOwner(
 ) {
   try {
     const tokens = await getCampaignOwnerTokens(campaignId);
-    if (!tokens) return { success: false, message: "Owner tokens not found" };
+    if (!tokens) {
+      return {
+        success: false,
+        message:
+          "Owner authentication required. Please ask the campaign owner to log in again.",
+      };
+    }
 
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,

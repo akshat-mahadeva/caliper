@@ -57,7 +57,7 @@ export async function GET(req: Request) {
 
     const profile = await profileRes.json();
 
-    // Save/update user in database with 30-day token expiry
+    // Save/update user in database with Google's actual token expiry
     try {
       await upsertUserFromGoogle({
         email: profile.email,
@@ -66,15 +66,15 @@ export async function GET(req: Request) {
         googleId: profile.id,
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
-        expiresIn: 30 * 24 * 60 * 60, // 30 days in seconds instead of Google's default 1 hour
+        expiresIn: tokens.expires_in || 3600, // Use Google's actual value (typically 3600 = 1 hour)
       });
     } catch (dbError) {
       console.error("Failed to save user to database:", dbError);
       // Continue anyway - we still want to set cookies and let user in
     }
 
-    // Calculate expiration date (30 days for consistency)
-    const expiresInMs = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
+    // Calculate expiration date from Google's actual expires_in
+    const expiresInMs = (tokens.expires_in || 3600) * 1000; // seconds → milliseconds
     const expiryDate = new Date(Date.now() + expiresInMs);
 
     // Set cookies
@@ -83,7 +83,7 @@ export async function GET(req: Request) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      expires: expiryDate, // <-- cookie expires when token does
+      expires: expiryDate, // Cookie expires when token does (~1 hour)
     });
 
     if (tokens.refresh_token) {
