@@ -7,7 +7,7 @@
 generator client {
   provider      = "prisma-client"
   output        = "../generated/prisma"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"] // Add your target runtime here
+  binaryTargets = ["native", "linux-musl", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
