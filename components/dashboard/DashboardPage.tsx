@@ -7,14 +7,14 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card";
-import VideoPreviewCard from "@/components/dashboard/VideoPreviewCard";
+// import VideoPreviewCard from "@/components/dashboard/VideoPreviewCard";
 import AnalyticsSelector from "@/components/dashboard/AnalyticsSelector";
 import AnalyticsChart from "@/components/dashboard/AnalyticsChart";
 
 import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+// import { Separator } from "@/components/ui/separator";
 import {
   Empty,
   EmptyDescription,
@@ -34,9 +34,9 @@ import {
   Users,
   TrendingUp as TrendingUpIcon,
   Target,
-  Play,
-  ChevronDown,
-  ChevronUp,
+  // Play,
+  // ChevronDown,
+  // ChevronUp,
   Info,
   Loader2,
 } from "lucide-react";
@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/chart";
 
 import { useUser } from "@/hooks/use-user";
-import MeetingsNotifier from "@/components/dashboard/MeetingsNotifier";
+// import MeetingsNotifier from "@/components/dashboard/MeetingsNotifier";
 import {
   useDashboardMetrics,
   useUserCampaigns,
@@ -58,7 +58,7 @@ import {
   useTopCampaign,
   useCampaignStatusDistribution,
 } from "@/hooks/use-analytics";
-import { videoPlaceholder } from "@/lib/dummy/dummy-graph-data";
+// import { videoPlaceholder } from "@/lib/dummy/dummy-graph-data";
 import Link from "next/link";
 
 const chartConfig = {
@@ -113,7 +113,7 @@ const DashboardPage = () => {
   const [selectedCampaign, setSelectedCampaign] = React.useState<string | null>(
     null
   );
-  const [videosExpanded, setVideosExpanded] = React.useState(true);
+  // const [videosExpanded, setVideosExpanded] = React.useState(true);
 
   // Get current user
   const { user: currentUser } = useUser();
@@ -224,103 +224,7 @@ const DashboardPage = () => {
   ];
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-8 md:space-y-12 overflow-y-auto">
-      {/* Hero Section */}
-      <section className="space-y-4 bg-accent/50 p-5 rounded-lg">
-        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
-          <div className="flex-1 space-y-2">
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-              Welcome back
-            </h1>
-            <p className="text-base text-muted-foreground max-w-2xl">
-              Here&apos;s what&apos;s happening with your campaigns and events
-              today
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button size="sm">
-              <Play className="h-4 w-4 mr-2" />
-              Take Tour
-            </Button>
-          </div>
-        </div>
-
-        {/* Activity Summary Bar */}
-        <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
-          <span className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-primary" />
-            {metrics?.activeCampaigns || 0} campaigns active
-          </span>
-          <Separator
-            orientation="vertical"
-            className="h-4 hidden sm:block bg-border"
-          />
-          <span>{metrics?.upcomingMeetings || 0} events this week</span>
-          <Separator
-            orientation="vertical"
-            className="h-4 hidden sm:block bg-border"
-          />
-          <span>{metrics?.totalLeads || 0} new signups</span>
-        </div>
-      </section>
-
-      {/* Getting Started - Collapsible Videos */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              Getting Started
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Watch tutorials to maximize your productivity
-            </p>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setVideosExpanded(!videosExpanded)}
-          >
-            {videosExpanded ? (
-              <>
-                <ChevronUp className="h-4 w-4 mr-2" />
-                Collapse
-              </>
-            ) : (
-              <>
-                <ChevronDown className="h-4 w-4 mr-2" />
-                Expand
-              </>
-            )}
-          </Button>
-        </div>
-
-        {videosExpanded && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
-            <VideoPreviewCard video={videoPlaceholder} />
-            <VideoPreviewCard video={videoPlaceholder} />
-          </div>
-        )}
-      </section>
-
-      {/* Upcoming Meetings Section */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              Upcoming Meetings
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Quick access to your next scheduled meetings
-            </p>
-          </div>
-          <Button variant="ghost" size="sm">
-            View All →
-          </Button>
-        </div>
-        <MeetingsNotifier />
-      </section>
-
-      {/* Enhanced Metric Cards */}
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-8 md:space-y-12">
       <section className="space-y-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Key Metrics</h2>
@@ -407,7 +311,6 @@ const DashboardPage = () => {
           )}
         </div>
       </section>
-
       {/* Analytics Section */}
       <section className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -665,7 +568,6 @@ const DashboardPage = () => {
           </div>
         </div>
       </section>
-
       {/* All Campaigns Table */}
       <section className="space-y-4">
         <Card>

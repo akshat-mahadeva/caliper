@@ -129,11 +129,7 @@ const MeetingsNotifier = () => {
         return (
           <Card
             key={meeting.id}
-            className={`border-l-4 transition-all hover:shadow-md ${
-              timeIndicator.urgent
-                ? "border-l-destructive bg-destructive/5"
-                : "border-l-primary"
-            }`}
+            className={`  ${timeIndicator.urgent ? "border-primary/30" : ""}`}
           >
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between gap-2">
