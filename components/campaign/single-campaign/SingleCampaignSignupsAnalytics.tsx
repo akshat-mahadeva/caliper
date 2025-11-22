@@ -173,7 +173,7 @@ export default function SingleCampaignSignupsAnalytics({ campaignId }: Props) {
                 fill="var(--color-signups)"
                 fillOpacity={0.4}
                 stroke="var(--color-signups)"
-                strokeWidth={2}
+                strokeWidth={1}
               />
             </AreaChart>
           </ChartContainer>
