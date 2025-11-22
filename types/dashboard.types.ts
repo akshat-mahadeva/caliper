@@ -1,4 +1,4 @@
-import type { Lead } from "@/generated/prisma/client";
+import type { Lead } from "@/generated/prisma/client/client";
 
 export interface DashboardMetrics {
   totalCampaigns: number;
