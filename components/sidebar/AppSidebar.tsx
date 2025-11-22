@@ -12,7 +12,14 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import UserDialog from "../user/UserDialog";
-import { Calendar, Clock, Home } from "lucide-react";
+import {
+  Blocks,
+  Calendar,
+  Clock,
+  CreditCard,
+  HeadphonesIcon,
+  Home,
+} from "lucide-react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 
@@ -33,6 +40,24 @@ const items = [
     icon: Calendar,
   },
 ];
+
+const footerItems = [
+  {
+    title: "Connected Apps",
+    url: "/connected-apps",
+    icon: Blocks,
+  },
+  {
+    title: "Billing",
+    url: "/billing",
+    icon: CreditCard,
+  },
+  {
+    title: "Help",
+    url: "/help",
+    icon: HeadphonesIcon,
+  },
+];
 export default function AppSidebar() {
   const path = usePathname();
   return (
@@ -49,7 +74,7 @@ export default function AppSidebar() {
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton isActive={path === item.url} asChild>
                     <Link href={item.url}>
-                      <item.icon />
+                      <item.icon className=" text-muted-foreground" />
                       <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -61,6 +86,22 @@ export default function AppSidebar() {
         <SidebarGroup />
       </SidebarContent>
       <SidebarFooter>
+        <SidebarMenu>
+          {footerItems.map((item) => (
+            <SidebarMenuItem key={item.title}>
+              <SidebarMenuButton
+                isActive={path === item.url}
+                className=" text-muted-foreground"
+                asChild
+              >
+                <Link href={item.url}>
+                  <item.icon />
+                  <span>{item.title}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
         <UserDialog />
       </SidebarFooter>
     </Sidebar>

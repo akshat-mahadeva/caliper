@@ -31,7 +31,7 @@ interface Props {
 }
 
 export default function SingleCampaignSignupsAnalytics({ campaignId }: Props) {
-  const [timeRange, setTimeRange] = useState<1 | 7 | 30>(30);
+  const [timeRange, setTimeRange] = useState<1 | 7 | 30>(1);
   const { data: series, isLoading } = useLeadSignupTimeSeries(
     campaignId,
     timeRange

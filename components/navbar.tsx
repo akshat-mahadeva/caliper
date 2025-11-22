@@ -11,7 +11,7 @@ export default function Navbar() {
   const { user, loading } = useUser();
 
   return (
-    <nav className="w-full border-b p-2">
+    <nav className="w-full px-2 py-1.5">
       <div className=" flex items-center justify-between">
         <SidebarTrigger />
 

@@ -98,7 +98,7 @@ const Chat = () => {
     }
   };
   return (
-    <div className="flex-1 w-full border-l p-5 flex flex-col">
+    <div className="flex-1 w-full dark:border bg-card rounded-lg m-5 p-5 flex flex-col">
       <div className="flex-1 flex flex-col overflow-hidden mb-4">
         <Conversation className="flex-1 max-w-2xl mx-auto w-full flex flex-col">
           <ConversationContent className="flex-1 w-full flex flex-col ">

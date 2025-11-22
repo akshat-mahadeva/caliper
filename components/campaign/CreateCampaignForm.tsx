@@ -201,26 +201,12 @@ export default function CreateCampaignForm() {
                       s.number
                     )}
                   </div>
-                  <div className="mt-1 sm:mt-2 text-center w-full">
-                    <div
-                      className={cn(
-                        "text-[10px] sm:text-xs font-medium truncate px-1",
-                        currentStep >= s.number
-                          ? "text-foreground"
-                          : "text-muted-foreground"
-                      )}
-                    >
-                      {s.label}
-                    </div>
-                  </div>
                 </div>
                 {idx < steps.length - 1 && (
                   <div
                     className={cn(
-                      "h-0.5 flex-1 mx-1 sm:mx-2 transition-all shrink",
-                      currentStep > s.number
-                        ? "bg-primary"
-                        : "bg-muted-foreground/25"
+                      "border-t flex-1 mx-1 sm:mx-2 transition-all shrink",
+                      currentStep > s.number ? "border-primary" : ""
                     )}
                   />
                 )}

@@ -68,7 +68,7 @@ export default function SingleCampaignPage({
   }
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+    <div className="p-4 md:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
       {/* Header Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-accent/50 p-4 rounded-lg">
         <div className="space-y-1 flex-1">
@@ -179,17 +179,15 @@ export default function SingleCampaignPage({
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Priority Leads - Takes 2 columns */}
         <div className="lg:col-span-2">
           <SingleCampaignSignupsAnalytics campaignId={campaignId} />
         </div>
 
         {/* Charts - Takes 1 column */}
-        <div className="space-y-4">
-          <SingleCampaignDevice sessionStats={sessionStats} />
-          <SingleCampaignLocation sessionStats={sessionStats} />
-        </div>
+        <SingleCampaignDevice sessionStats={sessionStats} />
+        <SingleCampaignLocation sessionStats={sessionStats} />
       </div>
 
       <SingleCampaignLeadsList leads={leads} />

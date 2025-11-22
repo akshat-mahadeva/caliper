@@ -12,7 +12,7 @@ import {
 import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Target } from "lucide-react";
+import { ArrowRight, Copy, Target } from "lucide-react";
 import {
   Empty,
   EmptyDescription,
@@ -23,6 +23,7 @@ import {
 import { useCampaigns } from "@/hooks/use-campaign";
 import { useUser } from "@/hooks/use-user";
 import CreateCampaignForm from "./CreateCampaignForm";
+import { toast } from "sonner";
 
 export default function ListCampaignsComponent() {
   const router = useRouter();
@@ -97,18 +98,38 @@ export default function ListCampaignsComponent() {
       header: "Actions",
       render: (_value: unknown, item: unknown): React.ReactNode => {
         const campaignId = (item as { id?: string }).id;
+        const publicUrl = (item as { publicId?: string })?.publicId
+          ? `${window.location.origin}/c/${
+              (item as { publicId: string }).publicId
+            }`
+          : "";
+
+        const copyToClipboard = (text: string) => {
+          navigator.clipboard.writeText(text);
+          toast.success("Public URL copied to clipboard!");
+        };
         return (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (campaignId) {
-                router.push(`/campaigns/${campaignId}`);
-              }
-            }}
-          >
-            View <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                if (campaignId) {
+                  router.push(`/campaigns/${campaignId}`);
+                }
+              }}
+            >
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => copyToClipboard(publicUrl)}
+            >
+              <Copy className=" h-4 w-4" />
+            </Button>
+          </div>
         );
       },
     },
