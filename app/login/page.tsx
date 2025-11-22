@@ -26,7 +26,7 @@ export default function LoginPage() {
         </CardHeader>
         <CardFooter className="flex-col gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             className="w-full"
             onClick={handleGoogleLogin}
           >

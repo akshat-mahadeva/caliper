@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Lora } from "next/font/google";
+import { Geist_Mono, Lora, Nunito } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { Toaster } from "sonner";
 
+const roboto = Nunito({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  weight: ["400"],
+});
 const geistSans = Lora({
-  variable: "--font-geist-sans",
+  variable: "--font-serif",
   subsets: ["latin"],
 });
 
@@ -28,7 +33,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${roboto.variable} font-serif antialiased`}
       >
         <QueryProvider>
           <ThemeProvider

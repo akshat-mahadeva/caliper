@@ -5,7 +5,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -67,7 +66,6 @@ export default function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Dashboard</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {items.map((item) => (
@@ -75,7 +73,7 @@ export default function AppSidebar() {
                   <SidebarMenuButton isActive={path === item.url} asChild>
                     <Link href={item.url}>
                       <item.icon className=" text-muted-foreground" />
-                      <span>{item.title}</span>
+                      <span className="">{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -96,7 +94,7 @@ export default function AppSidebar() {
               >
                 <Link href={item.url}>
                   <item.icon />
-                  <span>{item.title}</span>
+                  <span className=" ">{item.title}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
