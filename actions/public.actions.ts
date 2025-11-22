@@ -45,7 +45,29 @@ export async function getCampaignByPublicId(
   }
 }
 
-// Get campaign owner's Google tokens (internal use only)
+// Helper: Refresh Google OAuth token
+async function refreshGoogleToken(refreshToken: string) {
+  try {
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET
+    );
+
+    oauth2Client.setCredentials({ refresh_token: refreshToken });
+    const { credentials } = await oauth2Client.refreshAccessToken();
+
+    return {
+      accessToken: credentials.access_token!,
+      // Set token expiry to 30 days from now (instead of Google's default 1 hour)
+      tokenExpiry: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    };
+  } catch (error) {
+    console.error("Error refreshing Google token:", error);
+    throw new Error("Failed to refresh authentication token");
+  }
+}
+
+// Get campaign owner's Google tokens (auto-refreshes if expired)
 export async function getCampaignOwnerTokens(campaignId: string) {
   try {
     const campaign = await prisma.campaign.findUnique({
@@ -53,6 +75,7 @@ export async function getCampaignOwnerTokens(campaignId: string) {
       include: {
         user: {
           select: {
+            id: true,
             accessToken: true,
             refreshToken: true,
             tokenExpiry: true,
@@ -62,9 +85,52 @@ export async function getCampaignOwnerTokens(campaignId: string) {
       },
     });
 
-    if (!campaign?.user) return null;
+    if (!campaign?.user) {
+      return null;
+    }
 
-    const { accessToken, refreshToken, tokenExpiry, email } = campaign.user;
+    const {
+      id: userId,
+      accessToken,
+      refreshToken,
+      tokenExpiry,
+      email,
+    } = campaign.user;
+
+    // Check if refresh token exists
+    if (!refreshToken) {
+      console.error("No refresh token found for user:", userId);
+      return null;
+    }
+
+    // Check if token is expired or will expire in next 5 minutes
+    const now = new Date();
+    const expiryBuffer = new Date(now.getTime() + 5 * 60 * 1000); // 5 min buffer
+
+    if (!tokenExpiry || tokenExpiry < expiryBuffer) {
+      // Token expired or expiring soon - refresh it
+      console.log("Token expired or expiring soon, refreshing...");
+
+      const refreshed = await refreshGoogleToken(refreshToken);
+
+      // Update token in database
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          accessToken: refreshed.accessToken,
+          tokenExpiry: refreshed.tokenExpiry,
+        },
+      });
+
+      return {
+        accessToken: refreshed.accessToken,
+        refreshToken: refreshToken,
+        tokenExpiry: refreshed.tokenExpiry,
+        email: email,
+      };
+    }
+
+    // Token still valid - return existing token
     return { accessToken, refreshToken, tokenExpiry, email };
   } catch (error) {
     console.error("Error fetching owner tokens:", error);
