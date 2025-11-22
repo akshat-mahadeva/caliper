@@ -46,7 +46,7 @@ export default function SingleCampaignSignupsAnalytics({ campaignId }: Props) {
     })) || [];
 
   return (
-    <Card className="h-full flex flex-col">
+    <Card className=" flex flex-col">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 space-y-2 sm:space-y-0">
         <div>
           <CardTitle>Lead Signups</CardTitle>
@@ -89,7 +89,7 @@ export default function SingleCampaignSignupsAnalytics({ campaignId }: Props) {
           </button>
         </div>
       </CardHeader>
-      <CardContent className="px-2 sm:px-6 flex-1">
+      <CardContent className="px-2 sm:px-6">
         {isLoading ? (
           <div className="flex-1 flex items-center justify-center text-muted-foreground">
             Loading...
@@ -110,11 +110,7 @@ export default function SingleCampaignSignupsAnalytics({ campaignId }: Props) {
                 bottom: 5,
               }}
             >
-              <CartesianGrid
-                vertical={false}
-                strokeDasharray="3 3"
-                opacity={0.3}
-              />
+              <CartesianGrid vertical={false} opacity={0.9} />
               <XAxis
                 dataKey="date"
                 tickLine={false}

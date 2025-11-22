@@ -187,11 +187,11 @@ export default function CreateCampaignForm() {
                 <div className="flex flex-col items-center flex-1 min-w-0">
                   <div
                     className={cn(
-                      "w-8 h-8 sm:w-10 sm:h-10 rounded-full border-2 flex items-center justify-center font-semibold text-xs sm:text-sm transition-all shrink-0",
+                      "w-8 h-8 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center font-semibold text-xs sm:text-sm transition-all shrink-0",
                       currentStep > s.number
                         ? "bg-primary border-primary text-primary-foreground"
                         : currentStep === s.number
-                        ? "border-primary text-primary"
+                        ? "border-primary/60 text-primary"
                         : "border-muted-foreground/25 text-muted-foreground"
                     )}
                   >
@@ -206,7 +206,7 @@ export default function CreateCampaignForm() {
                   <div
                     className={cn(
                       "border-t flex-1 mx-1 sm:mx-2 transition-all shrink",
-                      currentStep > s.number ? "border-primary" : ""
+                      currentStep > s.number ? "border-primary/40" : ""
                     )}
                   />
                 )}
