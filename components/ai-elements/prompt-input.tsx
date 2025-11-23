@@ -686,11 +686,11 @@ export const PromptInput = ({
         type="file"
       />
       <form
-        className={cn("w-full", className)}
+        className={cn("w-full bg-input-field", className)}
         onSubmit={handleSubmit}
         {...props}
       >
-        <div className="overflow-hidden">{children}</div>
+        <div className="overflow-hidden bg-input-field">{children}</div>
       </form>
     </>
   );
@@ -786,7 +786,7 @@ export const PromptInputTextarea = ({
   return (
     <InputGroupTextarea
       className={cn(
-        "field-sizing-content border-none max-h-48 min-h-16",
+        "field-sizing-content bg-transparent border-none max-h-48 min-h-16",
         className
       )}
       name="message"

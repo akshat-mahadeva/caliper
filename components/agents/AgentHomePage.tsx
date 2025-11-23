@@ -252,16 +252,16 @@ const InputDemo = () => {
 
         <PromptInput
           onSubmit={handleSubmit}
-          className="mt-4 bg-input-field rounded-2xl drop-shadow-2xl overflow-hidden border"
+          className="mt-4 rounded-2xl drop-shadow-2xl overflow-hidden border"
         >
-          <PromptInputBody className=" p-3">
+          <PromptInputBody className="">
             <PromptInputTextarea
               onChange={(e) => setText(e.target.value)}
               ref={textareaRef}
               value={text}
             />
           </PromptInputBody>
-          <PromptInputFooter>
+          <PromptInputFooter className="">
             <PromptInputTools>
               <PromptInputActionMenu>
                 <PromptInputActionMenuTrigger />
