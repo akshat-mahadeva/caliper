@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { PublicCampaignData } from "@/types/public.types";
@@ -16,6 +16,9 @@ import {
   PromptInput,
   PromptInputTextarea,
   PromptInputSubmit,
+  PromptInputBody,
+  PromptInputFooter,
+  PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { LoaderOne } from "@/components/ui/loader";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
@@ -45,6 +48,8 @@ interface PublicCampaignPageProps {
 
 export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
   const [input, setInput] = useState("");
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Initialize session ID
   const sessionId = useMemo(() => {
@@ -82,7 +87,7 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
   return (
     <div className="flex h-dvh">
       {/* Left Sidebar - Company Info */}
-      <div className="w-80 border-r bg-muted/20 p-6">
+      <div className="w-80 hidden lg:flex flex-col border-r bg-muted/20 p-6">
         <div className="space-y-6">
           {campaign.logoUrl && (
             <div className="flex justify-center">
@@ -123,7 +128,7 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
       </div>
 
       {/* Right Side - Chat Interface */}
-      <div className="flex-1 flex flex-col gap-5 overflow-hidden mb-4">
+      <div className="flex-1 flex flex-col gap-5 overflow-hidden p-5">
         <Conversation className="flex-1 gap-5 pt-5 max-w-4xl mx-auto w-full flex flex-col">
           <ConversationContent className="flex-1 w-full flex flex-col ">
             {messages.length === 0 ? (
@@ -215,22 +220,27 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
             <ConversationScrollButton />
           </ConversationContent>
 
-          <PromptInput
-            onSubmit={handleSubmit}
-            className=" w-full  max-w-4xl mx-auto   relative border-none "
-          >
-            <PromptInputTextarea
-              value={input}
-              placeholder="Say something..."
-              onChange={(e) => setInput(e.currentTarget.value)}
-              className="pr-12 h-24 "
-            />
-            <PromptInputSubmit
-              status={status === "streaming" ? "streaming" : "ready"}
-              disabled={!input.trim()}
-              className="absolute bottom-2 right-2"
-            />
-          </PromptInput>
+          <div>
+            <PromptInput
+              onSubmit={handleSubmit}
+              className="mt-4 rounded-2xl overflow-hidden border"
+            >
+              <PromptInputBody className="">
+                <PromptInputTextarea
+                  onChange={(e) => setInput(e.target.value)}
+                  ref={textareaRef}
+                  value={input}
+                />
+              </PromptInputBody>
+              <PromptInputFooter className="">
+                <PromptInputTools />
+                <PromptInputSubmit
+                  disabled={!input.trim() && !status}
+                  status={status}
+                />
+              </PromptInputFooter>
+            </PromptInput>
+          </div>
         </Conversation>
       </div>
     </div>

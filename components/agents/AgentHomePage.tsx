@@ -270,7 +270,10 @@ const InputDemo = () => {
                 </PromptInputActionMenuContent>
               </PromptInputActionMenu>
             </PromptInputTools>
-            <PromptInputSubmit disabled={!text && !status} status={status} />
+            <PromptInputSubmit
+              disabled={!text.trim() && !status}
+              status={status}
+            />
           </PromptInputFooter>
         </PromptInput>
       </div>
