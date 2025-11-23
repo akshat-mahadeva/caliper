@@ -16,6 +16,7 @@ import {
   Calendar,
   Clock,
   CreditCard,
+  GitGraph,
   HeadphonesIcon,
   Home,
 } from "lucide-react";
@@ -27,6 +28,11 @@ const items = [
     title: "Home",
     url: "/",
     icon: Home,
+  },
+  {
+    title: "Analytics",
+    url: "/analytics",
+    icon: GitGraph,
   },
   {
     title: "Productivity",

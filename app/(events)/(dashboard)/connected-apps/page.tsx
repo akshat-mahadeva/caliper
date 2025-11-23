@@ -13,7 +13,7 @@ const page = () => {
     { name: "Google Gmail", icon: "/logos/gmail-icon.svg", connected: true },
   ];
   return (
-    <div className="max-w-6xl mx-auto w-full overflow-y-auto p-5">
+    <div className="max-w-6xl mx-auto w-full  p-5">
       <h1 className="text-2xl font-semibold mb-4">Connected Apps</h1>
       <div className="space-y-4">
         {AppsList.map((app) => (
