@@ -25,32 +25,32 @@ import {
 } from "@/components/ai-elements/message";
 import DisplayEmailToolInterface, {
   DisplayEmailTool,
-} from "./tools/DisplayEmailToolInterface";
+} from "../agents/tools/DisplayEmailToolInterface";
 import DisplayEventToolInterface, {
   DisplayEventTool,
-} from "./tools/DisplayEventToolInterface";
+} from "../agents/tools/DisplayEventToolInterface";
 import { LoaderOne } from "../ui/loader";
 import SendEmailToolInterface, {
   DisplaySendEmailTool,
-} from "./tools/SendEmailToolInterface";
+} from "../agents/tools/SendEmailToolInterface";
 import AddEventToolInterface, {
   DisplayCreateEventTool,
-} from "./tools/AddEventToolInterface";
+} from "../agents/tools/AddEventToolInterface";
 import DisplaySingleEventInterface, {
   DisplaySingleEventTool,
-} from "./tools/DisplaySingleEventInterface";
+} from "../agents/tools/DisplaySingleEventInterface";
 import DisplayUpdatedEventInterface, {
   DisplayUpdatedEventTool,
-} from "./tools/DisplayUpdatedEventInterface";
+} from "../agents/tools/DisplayUpdatedEventInterface";
 import DisplayFreeBusyInterface, {
   DisplayFreeBusyTool,
-} from "./tools/DisplayFreeBusyInterface";
+} from "../agents/tools/DisplayFreeBusyInterface";
 import DisplaySingleEmailInterface, {
   DisplaySingleEmailTool,
-} from "./tools/DisplaySingleEmailInterface";
+} from "../agents/tools/DisplaySingleEmailInterface";
 import DisplayLabelsInterface, {
   DisplayLabelsTool,
-} from "./tools/DisplayLabelsInterface";
+} from "../agents/tools/DisplayLabelsInterface";
 import { useQueryClient } from "@tanstack/react-query";
 
 export type AgentUIMessage = InferAgentUIMessage<typeof productivityAgent>;

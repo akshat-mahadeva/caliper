@@ -14,9 +14,8 @@ import UserDialog from "../user/UserDialog";
 import {
   Blocks,
   Calendar,
-  Clock,
+  ChartBarStacked,
   CreditCard,
-  GitGraph,
   HeadphonesIcon,
   Home,
 } from "lucide-react";
@@ -32,12 +31,7 @@ const items = [
   {
     title: "Analytics",
     url: "/analytics",
-    icon: GitGraph,
-  },
-  {
-    title: "Productivity",
-    url: "/productivity",
-    icon: Clock,
+    icon: ChartBarStacked,
   },
   {
     title: "Campaigns",

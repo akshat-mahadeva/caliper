@@ -14,7 +14,11 @@ import { Calendar, Sparkles } from "lucide-react";
 import moment from "moment";
 import { Badge } from "../../ui/badge";
 
-const EventsInfo = () => {
+const EventsInfo = ({
+  onActionClick,
+}: {
+  onActionClick?: (action: string) => void;
+}) => {
   const { data, isLoading, error } = useEvents({
     maxResults: 5,
   });
@@ -66,7 +70,14 @@ const EventsInfo = () => {
         </CardTitle>
 
         <div>
-          <Button size={"sm"}>
+          <Button
+            size={"sm"}
+            onClick={() =>
+              onActionClick?.(
+                "Create a calendar event for a project deadline on Friday at 3pm and invite the dev team."
+              )
+            }
+          >
             <Sparkles className="w-4 h-4" />
             Create
           </Button>

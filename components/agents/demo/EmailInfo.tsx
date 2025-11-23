@@ -14,7 +14,11 @@ import { Button } from "../../ui/button";
 import Image from "next/image";
 import { Avatar, AvatarFallback } from "../../ui/avatar";
 
-const EmailInfo = () => {
+const EmailInfo = ({
+  onActionClick,
+}: {
+  onActionClick?: (action: string) => void;
+}) => {
   const { data, isLoading, error } = useEmails({
     labelIds: ["INBOX"],
     maxResults: 4,
@@ -65,7 +69,14 @@ const EmailInfo = () => {
         </CardTitle>
 
         <div>
-          <Button size={"sm"}>
+          <Button
+            size={"sm"}
+            onClick={() =>
+              onActionClick?.(
+                "Compose an email to John about our meeting next week proposing Monday or Tuesday."
+              )
+            }
+          >
             <Sparkles className="w-4 h-4" />
             Compose
           </Button>
