@@ -91,7 +91,11 @@ const campaignTypes = [
   },
 ];
 
-export default function CreateCampaignForm() {
+export default function CreateCampaignForm({
+  children,
+}: {
+  children?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
 
@@ -169,7 +173,11 @@ export default function CreateCampaignForm() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>Create Campaign</Button>
+        {children ? (
+          children
+        ) : (
+          <Button variant={"default"}>Create Campaign</Button>
+        )}
       </DialogTrigger>
       <DialogContent className="lg:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>

@@ -19,6 +19,10 @@ const AgentHomeActions = ({
           <span className=" font-semibold text-primary">{user?.name}</span>
         </h1>
 
+        <p className="text-muted-foreground">
+          Your Productivity Agent is live and ready to help you!
+        </p>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 w-full md:mt-10">
           <EventsInfo onActionClick={onActionClick} />
           <EmailInfo onActionClick={onActionClick} />

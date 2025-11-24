@@ -14,13 +14,15 @@ import UserDialog from "../user/UserDialog";
 import {
   Blocks,
   Calendar,
-  ChartBarStacked,
+  ChartNoAxesColumnDecreasing,
   CreditCard,
   HeadphonesIcon,
   Home,
+  Plus,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import CreateCampaignForm from "../campaign/CreateCampaignForm";
 
 const items = [
   {
@@ -31,7 +33,7 @@ const items = [
   {
     title: "Analytics",
     url: "/analytics",
-    icon: ChartBarStacked,
+    icon: ChartNoAxesColumnDecreasing,
   },
   {
     title: "Campaigns",
@@ -62,11 +64,24 @@ export default function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader>
-        <h1 className=" font-bold text-xl">Evently AI</h1>
+        <h1 className=" font-bold text-xl">Caliper AI</h1>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
+            <CreateCampaignForm>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  variant={"default"}
+                  className=" mb-2 text-primary hover:bg-primary/10 hover:text-primary"
+                >
+                  <span className="bg-primary text-primary-foreground h-5 w-5 rounded-full flex flex-col items-center justify-center">
+                    <Plus className=" h-3 w-3" />
+                  </span>
+                  <span className="">Create Campaign</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </CreateCampaignForm>
             <SidebarMenu>
               {items.map((item) => (
                 <SidebarMenuItem key={item.title}>
