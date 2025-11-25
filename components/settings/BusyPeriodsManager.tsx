@@ -40,6 +40,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Loader2, Plus, Trash2, Calendar as CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -295,10 +302,18 @@ export function BusyPeriodsManager({ userId }: BusyPeriodsManagerProps) {
       </CardHeader>
       <CardContent>
         {!busyPeriods || busyPeriods.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            No busy periods scheduled. Click &quot;Add Busy Period&quot; to get
-            started.
-          </div>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <CalendarIcon />
+              </EmptyMedia>
+              <EmptyTitle>No Busy Periods</EmptyTitle>
+              <EmptyDescription>
+                No busy periods scheduled. Click &quot;Add Busy Period&quot; to
+                get started.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <Table>
             <TableHeader>
