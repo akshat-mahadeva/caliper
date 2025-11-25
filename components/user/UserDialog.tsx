@@ -9,18 +9,22 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import Image from "next/image";
 import { useUser } from "@/hooks/use-user";
+import EditProfileForm from "./EditProfileForm";
+import { useState } from "react";
 
 export default function UserDialog({ icon }: { icon?: boolean }) {
   const { user, loading } = useUser();
+  const [open, setOpen] = useState(false);
 
   if (loading || !user) {
     return null;
   }
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {icon ? (
           <Button variant="ghost" className="p-0 w-8 h-8 rounded-full">
@@ -71,6 +75,21 @@ export default function UserDialog({ icon }: { icon?: boolean }) {
             </div>
           </div>
         </DialogHeader>
+
+        <Separator />
+
+        <div className="py-4">
+          <h3 className="text-sm font-medium mb-4">Edit Profile</h3>
+          <EditProfileForm
+            defaultValues={{
+              name: user.name || "",
+              timezone: user.timezone || "UTC",
+            }}
+            onSuccess={() => setOpen(false)}
+          />
+        </div>
+
+        <Separator />
 
         <div className="mt-4">
           <p className="text-sm text-muted-foreground">

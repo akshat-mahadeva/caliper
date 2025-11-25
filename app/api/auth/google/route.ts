@@ -2,7 +2,10 @@
 import { NextResponse } from "next/server";
 import { GOOGLE_SCOPES } from "@/lib/google";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const timezone = searchParams.get("timezone");
+
   const client_id = process.env.GOOGLE_CLIENT_ID!;
   const redirect_uri = `${process.env.NEXT_PUBLIC_BASE_URL}/api/auth/callback`;
 
@@ -15,6 +18,11 @@ export async function GET() {
   authUrl.searchParams.set("scope", scope);
   authUrl.searchParams.set("access_type", "offline");
   authUrl.searchParams.set("prompt", "consent");
+
+  // Pass timezone through OAuth state parameter
+  if (timezone) {
+    authUrl.searchParams.set("state", JSON.stringify({ timezone }));
+  }
 
   return NextResponse.redirect(authUrl.toString());
 }

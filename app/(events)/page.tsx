@@ -1,3 +1,5 @@
+"use client";
+
 import AgentHomePage from "@/components/agents/AgentHomePage";
 import React from "react";
 

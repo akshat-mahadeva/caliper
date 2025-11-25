@@ -190,6 +190,7 @@ export async function upsertUserFromGoogle(data: unknown) {
     accessToken,
     refreshToken,
     expiresIn,
+    timezone,
   } = validated;
 
   // Calculate token expiry if provided
@@ -206,6 +207,8 @@ export async function upsertUserFromGoogle(data: unknown) {
       accessToken: accessToken || undefined,
       refreshToken: refreshToken || undefined,
       tokenExpiry: tokenExpiry || undefined,
+      // Only update timezone on first login (create), not on subsequent logins
+      // This prevents overwriting user's manually set timezone
       lastLoginAt: new Date(),
       updatedAt: new Date(),
     },
@@ -217,6 +220,7 @@ export async function upsertUserFromGoogle(data: unknown) {
       accessToken: accessToken || null,
       refreshToken: refreshToken || null,
       tokenExpiry: tokenExpiry || null,
+      timezone: timezone || "UTC", // Use detected timezone or default to UTC
       lastLoginAt: new Date(),
     },
   });

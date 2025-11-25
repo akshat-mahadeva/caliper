@@ -13,7 +13,9 @@ import { useRouter } from "next/navigation";
 export default function LoginPage() {
   const router = useRouter();
   const handleGoogleLogin = () => {
-    router.push("/api/auth/google");
+    // Detect browser timezone
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    router.push(`/api/auth/google?timezone=${encodeURIComponent(timezone)}`);
   };
   return (
     <div className="h-dvh flex flex-col p-5 items-center justify-center">

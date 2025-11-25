@@ -1,17 +1,39 @@
 // app/api/auth/callback/route.ts
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { upsertUserFromGoogle } from "@/actions/user.actions";
+import { getClientIP, getTimezoneFromIP } from "@/lib/ip-timezone";
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const code = searchParams.get("code");
+    const state = searchParams.get("state");
 
     if (!code) {
       return NextResponse.redirect(
         new URL("/login?error=missing_code", req.url)
       );
+    }
+
+    // Extract timezone from OAuth state (client-side detected)
+    let timezone: string | undefined;
+    if (state) {
+      try {
+        const stateData = JSON.parse(state);
+        timezone = stateData.timezone;
+      } catch {
+        // Invalid state, ignore
+      }
+    }
+
+    // Fallback to IP-based detection if client didn't provide timezone
+    if (!timezone) {
+      const headersList = await headers();
+      const clientIP = getClientIP(headersList);
+      if (clientIP) {
+        timezone = (await getTimezoneFromIP(clientIP)) || undefined;
+      }
     }
 
     // Build body as URL-encoded string
@@ -67,6 +89,7 @@ export async function GET(req: Request) {
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
         expiresIn: tokens.expires_in || 3600, // Use Google's actual value (typically 3600 = 1 hour)
+        timezone, // Pass detected timezone
       });
     } catch (dbError) {
       console.error("Failed to save user to database:", dbError);

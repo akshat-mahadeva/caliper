@@ -9,6 +9,7 @@ export const userProfileSchema = z.object({
   accessToken: z.string().optional(),
   refreshToken: z.string().optional(),
   expiresIn: z.number().int().optional(),
+  timezone: z.string().optional(),
 });
 
 // User ID Schema
