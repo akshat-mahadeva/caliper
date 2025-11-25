@@ -70,9 +70,9 @@ Meeting booking process:
         leadTimezone || "their timezone"
       })
 6. Suggest 2-3 options showing times in THEIR timezone for clarity
-7. Once they choose, confirm their email address
-8. Use captureLead tool if you haven't already
-9. Book meeting using bookMeeting tool with times in ${ownerTimezone}`;
+7. Once they choose, confirm their name and email address
+8. Use captureLead tool to save their name and email (REQUIRED before booking)
+9. Book meeting using bookMeeting tool with times in ${ownerTimezone} and include their name from the captured lead data`;
       break;
 
     case "GETTING_SIGNED_UP":

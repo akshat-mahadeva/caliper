@@ -47,9 +47,32 @@ const BookMeetingToolInterface = ({
   part,
   addToolApprovalResponse,
 }: BookMeetingToolInterfaceProps) => {
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toString() === "Invalid Date" ? dateStr : date.toLocaleString();
+  const formatDateWithTimezone = (dateStr: string) => {
+    try {
+      const date = new Date(dateStr);
+      if (date.toString() === "Invalid Date") return dateStr;
+
+      // Get timezone name (e.g., "Asia/Kolkata", "UTC")
+      const timezoneName = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+      // Format date with timezone
+      const formatted = date.toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+
+      // Get timezone abbreviation (e.g., "IST", "UTC")
+      const tzAbbr = date
+        .toLocaleTimeString(undefined, {
+          timeZoneName: "short",
+        })
+        .split(" ")
+        .pop();
+
+      return `${formatted} (${tzAbbr})`;
+    } catch (error) {
+      return dateStr;
+    }
   };
 
   return (
@@ -77,10 +100,12 @@ const BookMeetingToolInterface = ({
                   </div>
                 )}
                 <div>
-                  <strong>Start:</strong> {formatDate(part.input.startTime)}
+                  <strong>Start:</strong>{" "}
+                  {formatDateWithTimezone(part.input.startTime)}
                 </div>
                 <div>
-                  <strong>End:</strong> {formatDate(part.input.endTime)}
+                  <strong>End:</strong>{" "}
+                  {formatDateWithTimezone(part.input.endTime)}
                 </div>
                 <div>
                   <strong>Attendee:</strong> {part.input.attendeeEmail}

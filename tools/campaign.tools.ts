@@ -73,6 +73,9 @@ export function createPublicCampaignTools(context: SessionContext) {
           .describe(
             `Meeting end time in ISO format with owner's timezone offset (e.g., 2024-01-15T11:00:00+05:30 for ${context.ownerTimezone})`
           ),
+        attendeeName: z
+          .string()
+          .describe("Visitor's name (get from captured lead data)"),
         attendeeEmail: z.string().describe("Visitor's email address"),
         description: z
           .string()
@@ -84,12 +87,14 @@ export function createPublicCampaignTools(context: SessionContext) {
         title,
         startTime,
         endTime,
+        attendeeName,
         attendeeEmail,
         description,
       }: {
         title: string;
         startTime: string;
         endTime: string;
+        attendeeName: string;
         attendeeEmail: string;
         description?: string;
       }) {
@@ -103,8 +108,15 @@ export function createPublicCampaignTools(context: SessionContext) {
 
         const result = await bookMeetingForCampaign(
           context.campaignId,
-          context.leadId,
-          { title, startTime, endTime, attendeeEmail, description }
+          context.sessionId,
+          {
+            title,
+            startTime,
+            endTime,
+            attendeeName,
+            attendeeEmail,
+            description,
+          }
         );
         return result;
       },
