@@ -14,7 +14,15 @@ export function createPublicCampaignTools(context: SessionContext) {
   return {
     // Tool 1: Check calendar availability
     checkAvailability: tool({
-      description: `Check the campaign owner's calendar availability for a specific date range. This checks working hours, busy periods, AND Google Calendar events. Owner is in ${context.ownerTimezone} timezone. Use ISO format with timezone offset. Returns available time slots considering all three sources.`,
+      description: `Check the campaign owner's calendar availability for a specific date range. This checks working hours, busy periods, AND Google Calendar events. Owner is in ${
+        context.ownerTimezone
+      } timezone${
+        context.leadTimezone && context.leadTimezone !== context.ownerTimezone
+          ? `, visitor is in ${context.leadTimezone}. IMPORTANT: Convert visitor's time to ${context.ownerTimezone} before calling this tool`
+          : ""
+      }. Use ISO format with timezone offset in ${
+        context.ownerTimezone
+      }. Returns available time slots considering all three sources.`,
       inputSchema: z.object({
         startDate: z
           .string()
@@ -46,7 +54,13 @@ export function createPublicCampaignTools(context: SessionContext) {
 
     // Tool 2: Book a meeting
     bookMeeting: tool({
-      description: `Book a meeting on the owner's calendar. Owner is in ${context.ownerTimezone} timezone. Only use this after confirming availability and getting attendee email.`,
+      description: `Book a meeting on the owner's calendar. Owner is in ${
+        context.ownerTimezone
+      } timezone${
+        context.leadTimezone && context.leadTimezone !== context.ownerTimezone
+          ? `, visitor is in ${context.leadTimezone}. IMPORTANT: Times must be in ${context.ownerTimezone}, not visitor's timezone`
+          : ""
+      }. Only use this after confirming availability and getting attendee email.`,
       inputSchema: z.object({
         title: z.string().describe("Meeting title/subject"),
         startTime: z

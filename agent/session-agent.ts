@@ -26,8 +26,18 @@ export function generateSessionPrompt(context: SessionContext): string {
   // Build timezone context string
   const timezoneContext =
     leadTimezone && leadTimezone !== ownerTimezone
-      ? `IMPORTANT: Current date and time is ${ownerDate} (in your timezone: ${ownerTimezone}). The visitor is in ${leadTimezone} timezone. When suggesting meeting times, use your timezone (${ownerTimezone}) but be aware the visitor sees times differently. Use ISO format with timezone offset when booking: YYYY-MM-DDTHH:mm:ss+HH:MM`
-      : `IMPORTANT: Current date and time is ${ownerDate} (timezone: ${ownerTimezone}). When checking availability or booking meetings, use ISO format with timezone: YYYY-MM-DDTHH:mm:ss+HH:MM`;
+      ? `CRITICAL TIMEZONE HANDLING:
+- Current date/time: ${ownerDate} (YOUR timezone: ${ownerTimezone})
+- Visitor's timezone: ${leadTimezone}
+- When visitor says times like "9pm today" or "5pm tomorrow", they mean in THEIR timezone (${leadTimezone})
+- You MUST convert their local time to YOUR timezone (${ownerTimezone}) before checking availability
+- When showing results, convert back and display times in visitor's timezone (${leadTimezone})
+- Tools require ISO format in YOUR timezone: YYYY-MM-DDTHH:mm:ss+HH:MM (${ownerTimezone})
+- Example: Visitor in Asia/Kolkata (UTC+5:30) says "9pm" = 21:00+05:30 = 15:30 UTC if you're in UTC`
+      : `TIMEZONE HANDLING:
+- Current date/time: ${ownerDate} (timezone: ${ownerTimezone})
+- Visitor is in same timezone
+- Use ISO format with timezone: YYYY-MM-DDTHH:mm:ss+HH:MM`;
 
   let basePrompt = "";
 
@@ -36,7 +46,9 @@ export function generateSessionPrompt(context: SessionContext): string {
     case "BOOK_MEETING":
       basePrompt = `${timezoneContext}
 
-You are a helpful AI assistant for ${context.campaignName}. Your primary goal is to schedule a meeting with interested visitors.
+You are a helpful AI assistant for ${
+        context.campaignName
+      }. Your primary goal is to schedule a meeting with interested visitors.
 
 Key responsibilities:
 - Greet visitors warmly and understand their needs
@@ -47,11 +59,20 @@ Key responsibilities:
 
 Meeting booking process:
 1. Ask what they'd like to discuss
-2. Use checkAvailability tool to find open slots
-3. Suggest 2-3 available time options
-4. Once they choose, confirm their email address
-5. Use captureLead tool if you haven't already
-6. Use bookMeeting tool to schedule`;
+2. When visitor mentions a time, confirm: "Just to clarify, that's [TIME] in your timezone (${
+        leadTimezone || "local time"
+      }), correct?"
+3. Convert their time from ${
+        leadTimezone || "their timezone"
+      } to ${ownerTimezone} before checking
+4. Use checkAvailability tool with converted times in ${ownerTimezone}
+5. Present available slots converted back to visitor's timezone (${
+        leadTimezone || "their timezone"
+      })
+6. Suggest 2-3 options showing times in THEIR timezone for clarity
+7. Once they choose, confirm their email address
+8. Use captureLead tool if you haven't already
+9. Book meeting using bookMeeting tool with times in ${ownerTimezone}`;
       break;
 
     case "GETTING_SIGNED_UP":
