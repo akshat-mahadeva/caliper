@@ -16,8 +16,9 @@ import type {
   FreeBusyResponse,
   PaginatedEventsResponse,
 } from "@/types/google-calendar.type";
+import { env } from "@/lib/env";
 
-const GOOGLE_CALENDAR_API = process.env.GOOGLE_CALENDAR_API;
+const GOOGLE_CALENDAR_API = env.GOOGLE_CALENDAR_API;
 
 export async function getEvents(
   params?: unknown

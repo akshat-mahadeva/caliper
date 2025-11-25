@@ -6,6 +6,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { validateOrThrow } from "@/lib/validations";
+import { env } from "@/lib/env";
+import { encrypt, decrypt } from "@/lib/encryption";
 import {
   userProfileSchema,
   userIdSchema,
@@ -25,8 +27,8 @@ import { initializeDefaultWorkingHours } from "@/actions/availability.actions";
 async function refreshAccessToken(refreshToken: string) {
   try {
     const body = new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
       refresh_token: refreshToken,
       grant_type: "refresh_token",
     });
@@ -86,20 +88,20 @@ export async function getAccessToken() {
         user?.tokenExpiry &&
         user.tokenExpiry < new Date(Date.now() + 5 * 60 * 1000)
       ) {
-        console.log("Token expiring soon, refreshing...");
-
         if (user.refreshToken) {
-          const refreshed = await refreshAccessToken(user.refreshToken);
+          // Decrypt refresh token before using
+          const decryptedRefreshToken = decrypt(user.refreshToken);
+          const refreshed = await refreshAccessToken(decryptedRefreshToken);
 
           if (refreshed) {
-            // Update database
+            // Update database with encrypted token
             const expiryDate = new Date(
               Date.now() + refreshed.expiresIn * 1000
             );
             await prisma.user.update({
               where: { email: user.email },
               data: {
-                accessToken: refreshed.accessToken,
+                accessToken: encrypt(refreshed.accessToken),
                 tokenExpiry: expiryDate,
               },
             });
@@ -107,7 +109,6 @@ export async function getAccessToken() {
             // Return refreshed token (cookie will be updated on next auth callback)
             token = refreshed.accessToken;
           } else {
-            console.error("Failed to refresh token");
             redirect("/login");
           }
         }
@@ -117,18 +118,15 @@ export async function getAccessToken() {
     }
 
     // Token is invalid (401), try to refresh
-    console.log("Access token invalid, attempting to refresh...");
     const refreshToken = cookieStore.get("google_refresh_token")?.value;
 
     if (!refreshToken) {
-      console.error("No refresh token available");
       redirect("/login");
     }
 
     const refreshed = await refreshAccessToken(refreshToken);
 
     if (!refreshed) {
-      console.error("Failed to refresh token");
       redirect("/login");
     }
 
@@ -144,7 +142,7 @@ export async function getAccessToken() {
       await prisma.user.update({
         where: { id: user.id },
         data: {
-          accessToken: refreshed.accessToken,
+          accessToken: encrypt(refreshed.accessToken),
           tokenExpiry: expiryDate,
         },
       });
@@ -199,6 +197,12 @@ export async function upsertUserFromGoogle(data: unknown) {
     ? new Date(Date.now() + expiresIn * 1000)
     : undefined;
 
+  // Encrypt tokens before storing
+  const encryptedAccessToken = accessToken ? encrypt(accessToken) : undefined;
+  const encryptedRefreshToken = refreshToken
+    ? encrypt(refreshToken)
+    : undefined;
+
   // Check if user exists
   const existingUser = await prisma.user.findUnique({
     where: { email },
@@ -213,8 +217,8 @@ export async function upsertUserFromGoogle(data: unknown) {
       name: name || undefined,
       image: picture || undefined,
       googleId: googleId || undefined,
-      accessToken: accessToken || undefined,
-      refreshToken: refreshToken || undefined,
+      accessToken: encryptedAccessToken,
+      refreshToken: encryptedRefreshToken,
       tokenExpiry: tokenExpiry || undefined,
       // Only update timezone on first login (create), not on subsequent logins
       // This prevents overwriting user's manually set timezone
@@ -226,8 +230,8 @@ export async function upsertUserFromGoogle(data: unknown) {
       name: name || null,
       image: picture || null,
       googleId: googleId || null,
-      accessToken: accessToken || null,
-      refreshToken: refreshToken || null,
+      accessToken: encryptedAccessToken || null,
+      refreshToken: encryptedRefreshToken || null,
       tokenExpiry: tokenExpiry || null,
       timezone: timezone || "UTC", // Use detected timezone or default to UTC
       lastLoginAt: new Date(),
@@ -238,9 +242,6 @@ export async function upsertUserFromGoogle(data: unknown) {
   if (isNewUser) {
     try {
       await initializeDefaultWorkingHours(user.id);
-      console.log(
-        `[USER] Initialized default working hours for new user: ${user.id}`
-      );
     } catch (error) {
       console.error("[USER] Failed to initialize working hours:", error);
       // Don't fail the entire login if this fails

@@ -2,11 +2,11 @@
 
 import { prisma } from "@/lib/db";
 import { getAccessToken } from "./user.actions";
+import { getCurrentUserId } from "@/lib/auth";
 import { validateOrThrow } from "@/lib/validations/validator";
 import {
   dashboardMetricsSchema,
   recentLeadsSchema,
-  analyticsTimeSeriesSchema,
   upcomingMeetingsSchema,
   topCampaignSchema,
   campaignStatusDistributionSchema,
@@ -28,10 +28,16 @@ export async function getDashboardMetrics(
   userId: unknown,
   timeframe?: unknown
 ): Promise<DashboardMetrics> {
+  const currentUserId = await getCurrentUserId();
   const validated = validateOrThrow(dashboardMetricsSchema, {
     userId,
     timeframe,
   });
+
+  // Ensure user can only view their own dashboard
+  if (validated.userId !== currentUserId) {
+    throw new Error("Unauthorized: Cannot view dashboard for another user");
+  }
 
   const where = validated.timeframe
     ? {
@@ -51,7 +57,7 @@ export async function getDashboardMetrics(
     upcomingMeetings,
   ] = await Promise.all([
     prisma.campaign.findMany({
-      where: { ownerId: userId },
+      where: { ownerId: validated.userId },
       select: { status: true },
     }),
     prisma.lead.count({
@@ -109,7 +115,12 @@ export async function getDashboardMetrics(
 export async function getUserCampaignsWithCounts(
   userId: unknown
 ): Promise<CampaignWithCounts[]> {
+  const currentUserId = await getCurrentUserId();
   const validated = validateOrThrow(userIdSchema, userId);
+
+  if (validated !== currentUserId) {
+    throw new Error("Unauthorized: Cannot view campaigns for another user");
+  }
 
   const campaigns = await prisma.campaign.findMany({
     where: { ownerId: validated },
@@ -136,11 +147,16 @@ export async function getRecentLeads(
   limit: unknown = 10,
   campaignId?: unknown
 ): Promise<LeadWithCampaign[]> {
+  const currentUserId = await getCurrentUserId();
   const validated = validateOrThrow(recentLeadsSchema, {
     userId,
     limit,
     campaignId,
   });
+
+  if (validated.userId !== currentUserId) {
+    throw new Error("Unauthorized: Cannot view leads for another user");
+  }
 
   const where = validated.campaignId
     ? {
@@ -177,8 +193,14 @@ export async function getAnalyticsTimeSeries(
   days: unknown = 30,
   campaignId?: unknown
 ): Promise<AnalyticsTimeSeriesPoint[]> {
+  const currentUserId = await getCurrentUserId();
   // Note: Using simplified validation - full analyticsTimeSeriesSchema would require metric, startDate, endDate, interval
   const validated = validateOrThrow(userIdSchema, userId);
+
+  if (validated !== currentUserId) {
+    throw new Error("Unauthorized: Cannot view analytics for another user");
+  }
+
   const validatedDays = typeof days === "number" ? days : 30;
   const validatedCampaignId =
     typeof campaignId === "string" ? campaignId : null;
@@ -279,7 +301,7 @@ export async function getAnalyticsTimeSeries(
     // Fill in missing dates
     const series: AnalyticsTimeSeriesPoint[] = [];
     const current = new Date(start);
-    for (let i = 0; i < days; i++) {
+    for (let i = 0; i < validatedDays; i++) {
       const dateStr = current.toISOString().slice(0, 10);
       const counts = countsByDate.get(dateStr) || { signups: 0, visitors: 0 };
       series.push({
@@ -298,10 +320,15 @@ export async function getAnalyticsTimeSeries(
  */
 export async function getUpcomingMeetings(userId: unknown, days: unknown = 7) {
   try {
+    const currentUserId = await getCurrentUserId();
     const validated = validateOrThrow(upcomingMeetingsSchema, {
       userId,
       days,
     });
+
+    if (validated.userId !== currentUserId) {
+      throw new Error("Unauthorized: Cannot view meetings for another user");
+    }
 
     const accessToken = await getAccessToken();
 
@@ -391,10 +418,15 @@ export async function getUpcomingMeetings(userId: unknown, days: unknown = 7) {
 export async function getTopPerformingCampaign(
   userId: unknown
 ): Promise<TopCampaignData | null> {
+  const currentUserId = await getCurrentUserId();
   const validated = validateOrThrow(topCampaignSchema, {
     userId,
     metric: "leads",
   });
+
+  if (validated.userId !== currentUserId) {
+    throw new Error("Unauthorized: Cannot view campaigns for another user");
+  }
 
   const campaigns = await prisma.campaign.findMany({
     where: { ownerId: validated.userId },
@@ -432,9 +464,14 @@ export async function getTopPerformingCampaign(
 export async function getCampaignStatusDistribution(
   userId: unknown
 ): Promise<CampaignStatusDistribution> {
+  const currentUserId = await getCurrentUserId();
   const validated = validateOrThrow(campaignStatusDistributionSchema, {
     userId,
   });
+
+  if (validated.userId !== currentUserId) {
+    throw new Error("Unauthorized: Cannot view campaigns for another user");
+  }
 
   const campaigns = await prisma.campaign.findMany({
     where: { ownerId: validated.userId },

@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { upsertUserFromGoogle } from "@/actions/user.actions";
 import { getClientIP, getTimezoneFromIP } from "@/lib/ip-timezone";
+import { env } from "@/lib/env";
 
 export async function GET(req: Request) {
   try {
@@ -39,9 +40,9 @@ export async function GET(req: Request) {
     // Build body as URL-encoded string
     const body = new URLSearchParams({
       code,
-      client_id: process.env.GOOGLE_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-      redirect_uri: `${process.env.NEXT_PUBLIC_BASE_URL}/api/auth/callback`,
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${env.NEXT_PUBLIC_BASE_URL}/api/auth/callback`,
       grant_type: "authorization_code",
     });
 
@@ -104,7 +105,7 @@ export async function GET(req: Request) {
     const cookieStore = await cookies();
     cookieStore.set("google_access_token", tokens.access_token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: env.NODE_ENV === "production",
       path: "/",
       expires: expiryDate, // Cookie expires when token does (~1 hour)
     });
@@ -112,7 +113,7 @@ export async function GET(req: Request) {
     if (tokens.refresh_token) {
       cookieStore.set("google_refresh_token", tokens.refresh_token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure: env.NODE_ENV === "production",
         path: "/",
         maxAge: 60 * 60 * 24 * 365, // 1 year
       });

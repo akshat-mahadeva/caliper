@@ -7,6 +7,8 @@ import { CampaignType } from "@/types/campaign.type";
 import { formatDualTimezone } from "@/lib/timezone-utils";
 import { getAvailableSlots } from "@/lib/availability-utils";
 import { validateOrThrow } from "@/lib/validations";
+import { decrypt, encrypt } from "@/lib/encryption";
+import { env } from "@/lib/env";
 import {
   publicIdSchema,
   campaignOwnerTokensSchema,
@@ -62,22 +64,23 @@ export async function getCampaignByPublicId(
 async function refreshGoogleToken(refreshToken: string) {
   try {
     const oauth2Client = new google.auth.OAuth2(
-      process.env.GOOGLE_CLIENT_ID,
-      process.env.GOOGLE_CLIENT_SECRET
+      env.GOOGLE_CLIENT_ID,
+      env.GOOGLE_CLIENT_SECRET
     );
 
-    oauth2Client.setCredentials({ refresh_token: refreshToken });
+    // Decrypt refresh token before use
+    const decryptedRefreshToken = decrypt(refreshToken);
+    oauth2Client.setCredentials({ refresh_token: decryptedRefreshToken });
     const { credentials } = await oauth2Client.refreshAccessToken();
 
-    // CORRECT: Use Google's actual expiry time (typically 1 hour from now)
-    // Google returns expiry_date in milliseconds (or we default to 1 hour)
+    // Use Google's actual expiry time (typically 1 hour from now)
     const expiresIn = credentials.expiry_date
       ? credentials.expiry_date
-      : Date.now() + 3600 * 1000; // Default to 1 hour if not provided
+      : Date.now() + 3600 * 1000;
 
     return {
       accessToken: credentials.access_token!,
-      tokenExpiry: new Date(expiresIn), // Google's actual expiry (~1 hour)
+      tokenExpiry: new Date(expiresIn),
     };
   } catch (error) {
     console.error("Error refreshing Google token:", error);
@@ -144,14 +147,6 @@ export async function getCampaignOwnerTokens(campaignId: unknown) {
       timezone,
     } = owner;
 
-    console.log("[TOKEN DEBUG] User data:", {
-      userId,
-      hasAccessToken: !!accessToken,
-      hasRefreshToken: !!refreshToken,
-      tokenExpiry,
-      email,
-    });
-
     // Check if refresh token exists
     if (!refreshToken) {
       console.error("[TOKEN ERROR] No refresh token found for user:", userId);
@@ -160,35 +155,26 @@ export async function getCampaignOwnerTokens(campaignId: unknown) {
 
     // Check if token is expired, missing, or will expire in next 5 minutes
     const now = new Date();
-    const expiryBuffer = new Date(now.getTime() + 5 * 60 * 1000); // 5 min buffer
+    const expiryBuffer = new Date(now.getTime() + 5 * 60 * 1000);
 
     const shouldRefresh =
       !accessToken || !tokenExpiry || tokenExpiry < expiryBuffer;
 
     if (shouldRefresh) {
-      // Token expired, missing, or expiring soon - refresh it
-      console.log(
-        `[TOKEN REFRESH] User ${userId} - Current expiry: ${tokenExpiry}, Now: ${now}, Buffer: ${expiryBuffer}`
-      );
-
       const refreshed = await refreshGoogleToken(refreshToken);
 
-      // Update token in database
+      // Update token in database with encryption
       await prisma.user.update({
         where: { id: userId },
         data: {
-          accessToken: refreshed.accessToken,
+          accessToken: encrypt(refreshed.accessToken),
           tokenExpiry: refreshed.tokenExpiry,
         },
       });
 
-      console.log(
-        `[TOKEN REFRESH] Success! New expiry: ${refreshed.tokenExpiry}`
-      );
-
       return {
         accessToken: refreshed.accessToken,
-        refreshToken: refreshToken,
+        refreshToken: decrypt(refreshToken),
         tokenExpiry: refreshed.tokenExpiry,
         email: email,
         timezone: timezone || "UTC",
@@ -196,13 +182,10 @@ export async function getCampaignOwnerTokens(campaignId: unknown) {
       };
     }
 
-    // Token still valid - return existing token
-    console.log(
-      `[TOKEN] Using existing valid token for user ${userId}. Expires: ${tokenExpiry}`
-    );
+    // Token still valid - decrypt and return
     return {
-      accessToken,
-      refreshToken,
+      accessToken: decrypt(accessToken),
+      refreshToken: decrypt(refreshToken),
       tokenExpiry,
       email,
       timezone: timezone || "UTC",
@@ -383,15 +366,6 @@ export async function bookMeetingForCampaign(
       },
     });
 
-    console.log("Meeting created:", {
-      meetingId: meeting.id,
-      googleEventId: event.data.id,
-      meetLink: event.data.hangoutLink,
-      htmlLink: event.data.htmlLink,
-    });
-
-    console.log("Full event data:", JSON.stringify(event.data, null, 2));
-
     // Send manual email confirmation to attendee
     try {
       const startTimeFormatted = formatDualTimezone(
@@ -438,8 +412,6 @@ Best regards
         emailSubject,
         emailBody
       );
-
-      console.log("Confirmation email sent to:", validated.attendeeEmail);
     } catch (emailError) {
       console.error("Failed to send confirmation email:", emailError);
       // Don't fail the whole operation if email fails
@@ -585,11 +557,6 @@ Best regards
           emailSubject,
           emailBody
         );
-
-        console.log(
-          "Reschedule confirmation email sent to:",
-          meeting.lead.email
-        );
       } catch (emailError) {
         console.error(
           "Failed to send reschedule confirmation email:",
@@ -598,13 +565,6 @@ Best regards
         // Don't fail the whole operation if email fails
       }
     }
-
-    console.log("Meeting rescheduled:", {
-      meetingId: validated.meetingId,
-      newStartTime: validated.newStartTime,
-      newEndTime: validated.newEndTime,
-      htmlLink: event.data.htmlLink,
-    });
 
     return {
       success: true,

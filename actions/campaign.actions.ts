@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { nanoid } from "nanoid";
 import { validateOrThrow } from "@/lib/validations";
+import { getCurrentUserId, requireCampaignOwnership } from "@/lib/auth";
 import {
   createCampaignSchema,
   updateCampaignSchema,
@@ -10,10 +11,6 @@ import {
   publicIdSchema,
   paginationSchema,
 } from "@/lib/validations";
-import type {
-  CreateCampaignInput,
-  UpdateCampaignInput,
-} from "@/types/campaign.type";
 
 export async function generateUniquePublicId(prefix = "c", length = 8) {
   // Try several times to avoid collisions
@@ -28,7 +25,14 @@ export async function generateUniquePublicId(prefix = "c", length = 8) {
 }
 
 export async function createCampaign(input: unknown) {
+  const currentUserId = await getCurrentUserId();
   const validated = validateOrThrow(createCampaignSchema, input);
+
+  // Ensure user can only create campaigns for themselves
+  if (validated.ownerId !== currentUserId) {
+    throw new Error("Unauthorized: Cannot create campaign for another user");
+  }
+
   const publicId = await generateUniquePublicId("c", 8);
 
   const campaign = await prisma.campaign.create({
@@ -63,6 +67,7 @@ export async function getCampaignBySlug(publicId: unknown) {
 
 export async function getCampaignById(id: unknown) {
   const validatedId = validateOrThrow(campaignIdSchema, id);
+  await requireCampaignOwnership(validatedId);
   return await prisma.campaign.findUnique({
     where: { id: validatedId },
     include: { leads: true, meetings: true },
@@ -70,6 +75,13 @@ export async function getCampaignById(id: unknown) {
 }
 
 export async function listUserCampaigns(userId: string) {
+  const currentUserId = await getCurrentUserId();
+
+  // Ensure user can only list their own campaigns
+  if (userId !== currentUserId) {
+    throw new Error("Unauthorized: Cannot list campaigns for another user");
+  }
+
   return await prisma.campaign.findMany({
     where: { ownerId: userId },
     orderBy: { createdAt: "desc" },
@@ -77,6 +89,13 @@ export async function listUserCampaigns(userId: string) {
 }
 
 export async function listUserCampaignsPaged(userId: string, opts?: unknown) {
+  const currentUserId = await getCurrentUserId();
+
+  // Ensure user can only list their own campaigns
+  if (userId !== currentUserId) {
+    throw new Error("Unauthorized: Cannot list campaigns for another user");
+  }
+
   const validated = opts ? validateOrThrow(paginationSchema, opts) : {};
   const limit = Math.max(1, Math.min(100, validated.limit ?? 10));
   const take = limit + 1; // fetch one extra to determine nextCursor
@@ -102,6 +121,8 @@ export async function listUserCampaignsPaged(userId: string, opts?: unknown) {
 
 export async function updateCampaign(id: unknown, data: unknown) {
   const validatedId = validateOrThrow(campaignIdSchema, id);
+  await requireCampaignOwnership(validatedId);
+
   const validated = validateOrThrow(updateCampaignSchema, data);
   const updates: Partial<Record<string, unknown>> = { updatedAt: new Date() };
   if (validated.name !== undefined) updates.name = validated.name;
@@ -131,11 +152,14 @@ export async function updateCampaign(id: unknown, data: unknown) {
 
 export async function deleteCampaign(id: unknown) {
   const validatedId = validateOrThrow(campaignIdSchema, id);
+  await requireCampaignOwnership(validatedId);
   return await prisma.campaign.delete({ where: { id: validatedId } });
 }
 
 export async function getCampaignAnalytics(campaignId: unknown) {
   const validatedId = validateOrThrow(campaignIdSchema, campaignId);
+  await requireCampaignOwnership(validatedId);
+
   const [leads, sessions] = await Promise.all([
     prisma.lead.findMany({ where: { campaignId: validatedId } }),
     prisma.session.findMany({ where: { campaignId: validatedId } }),

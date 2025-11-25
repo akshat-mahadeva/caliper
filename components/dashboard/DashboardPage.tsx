@@ -102,7 +102,8 @@ const DashboardPage = () => {
   const { data: timeSeriesData = [], isLoading: timeSeriesLoading } =
     useAnalyticsTimeSeries(userId, days, selectedCampaign);
   const { data: topCampaign } = useTopCampaign(userId);
-  const { data: statusDistribution } = useCampaignStatusDistribution(userId);
+  const { data: statusDistribution = { active: 0, paused: 0, completed: 0 } } =
+    useCampaignStatusDistribution(userId);
 
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-8 md:space-y-12">

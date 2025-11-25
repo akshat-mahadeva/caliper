@@ -3,9 +3,10 @@
 
 import { PrismaClient } from "@/generated/prisma/client/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { env } from "./env";
 
 const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL!,
+  connectionString: env.DATABASE_URL,
 });
 
 // Re‑use client in dev (Next.js)
@@ -17,6 +18,6 @@ export const prisma =
     adapter,
   });
 
-if (process.env.NODE_ENV !== "production") {
+if (env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }

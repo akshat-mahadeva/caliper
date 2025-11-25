@@ -40,9 +40,6 @@ export const busyPeriodUpdateSchema = z.object({
   isRecurring: z.boolean().optional(),
 });
 
-// User ID Schema
-export const userIdSchema = z.string().min(1, "User ID is required");
-
 // Busy Period ID Schema
 export const busyPeriodIdSchema = z
   .string()
