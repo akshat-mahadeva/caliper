@@ -2,6 +2,14 @@
 
 import { prisma } from "@/lib/db";
 import { nanoid } from "nanoid";
+import { validateOrThrow } from "@/lib/validations";
+import {
+  createCampaignSchema,
+  updateCampaignSchema,
+  campaignIdSchema,
+  publicIdSchema,
+  paginationSchema,
+} from "@/lib/validations";
 import type {
   CreateCampaignInput,
   UpdateCampaignInput,
@@ -19,23 +27,24 @@ export async function generateUniquePublicId(prefix = "c", length = 8) {
   return `${prefix}_${Date.now().toString(36)}`;
 }
 
-export async function createCampaign(input: CreateCampaignInput) {
+export async function createCampaign(input: unknown) {
+  const validated = validateOrThrow(createCampaignSchema, input);
   const publicId = await generateUniquePublicId("c", 8);
 
   const campaign = await prisma.campaign.create({
     data: {
-      ownerId: input.ownerId,
-      type: input.type ?? "chat",
-      name: input.name,
-      poolSize: input.poolSize ?? 0,
-      aiInstructions: input.aiInstructions ?? "",
-      productDetails: input.productDetails ?? "",
-      endDay: input.endDay ?? 1,
-      campaignType: input.campaignType ?? "BOOK_MEETING",
-      customGreeting: input.customGreeting,
-      productLink: input.productLink,
-      brandColor: input.brandColor,
-      logoUrl: input.logoUrl,
+      ownerId: validated.ownerId,
+      type: validated.type ?? "chat",
+      name: validated.name,
+      poolSize: validated.poolSize ?? 0,
+      aiInstructions: validated.aiInstructions ?? "",
+      productDetails: validated.productDetails ?? "",
+      endDay: validated.endDay ?? 1,
+      campaignType: validated.campaignType ?? "BOOK_MEETING",
+      customGreeting: validated.customGreeting,
+      productLink: validated.productLink,
+      brandColor: validated.brandColor,
+      logoUrl: validated.logoUrl,
       publicId,
       status: "active",
     },
@@ -44,16 +53,18 @@ export async function createCampaign(input: CreateCampaignInput) {
   return campaign;
 }
 
-export async function getCampaignBySlug(publicId: string) {
+export async function getCampaignBySlug(publicId: unknown) {
+  const validatedId = validateOrThrow(publicIdSchema, publicId);
   return await prisma.campaign.findUnique({
-    where: { publicId },
+    where: { publicId: validatedId },
     include: { leads: true },
   });
 }
 
-export async function getCampaignById(id: string) {
+export async function getCampaignById(id: unknown) {
+  const validatedId = validateOrThrow(campaignIdSchema, id);
   return await prisma.campaign.findUnique({
-    where: { id },
+    where: { id: validatedId },
     include: { leads: true, meetings: true },
   });
 }
@@ -65,27 +76,20 @@ export async function listUserCampaigns(userId: string) {
   });
 }
 
-export async function listUserCampaignsPaged(
-  userId: string,
-  opts?: {
-    limit?: number;
-    cursor?: string | null;
-    q?: string | null;
-    campaignType?: string | null;
-  }
-) {
-  const limit = Math.max(1, Math.min(100, opts?.limit ?? 10));
+export async function listUserCampaignsPaged(userId: string, opts?: unknown) {
+  const validated = opts ? validateOrThrow(paginationSchema, opts) : {};
+  const limit = Math.max(1, Math.min(100, validated.limit ?? 10));
   const take = limit + 1; // fetch one extra to determine nextCursor
 
   const where: Record<string, unknown> = { ownerId: userId };
-  if (opts?.campaignType) where.campaignType = opts.campaignType;
-  if (opts?.q) where.name = { contains: opts.q, mode: "insensitive" };
+  if (validated.campaignType) where.campaignType = validated.campaignType;
+  if (validated.q) where.name = { contains: validated.q, mode: "insensitive" };
 
   const campaigns = await prisma.campaign.findMany({
     where,
     orderBy: { createdAt: "desc" },
     take,
-    ...(opts?.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
+    ...(validated.cursor ? { cursor: { id: validated.cursor }, skip: 1 } : {}),
   });
 
   const hasMore = campaigns.length === take;
@@ -96,38 +100,45 @@ export async function listUserCampaignsPaged(
   return { items, nextCursor };
 }
 
-export async function updateCampaign(id: string, data: UpdateCampaignInput) {
+export async function updateCampaign(id: unknown, data: unknown) {
+  const validatedId = validateOrThrow(campaignIdSchema, id);
+  const validated = validateOrThrow(updateCampaignSchema, data);
   const updates: Partial<Record<string, unknown>> = { updatedAt: new Date() };
-  if (data.name !== undefined) updates.name = data.name;
-  if (data.type !== undefined) updates.type = data.type;
-  if (data.poolSize !== undefined) updates.poolSize = data.poolSize;
-  if (data.aiInstructions !== undefined)
-    updates.aiInstructions = data.aiInstructions;
-  if (data.productDetails !== undefined)
-    updates.productDetails = data.productDetails;
-  if (data.endDay !== undefined) updates.endDay = data.endDay;
-  if (data.campaignType !== undefined) updates.campaignType = data.campaignType;
-  if (data.status !== undefined) updates.status = data.status;
-  if (data.customGreeting !== undefined)
-    updates.customGreeting = data.customGreeting;
-  if (data.productLink !== undefined) updates.productLink = data.productLink;
-  if (data.brandColor !== undefined) updates.brandColor = data.brandColor;
-  if (data.logoUrl !== undefined) updates.logoUrl = data.logoUrl;
+  if (validated.name !== undefined) updates.name = validated.name;
+  if (validated.type !== undefined) updates.type = validated.type;
+  if (validated.poolSize !== undefined) updates.poolSize = validated.poolSize;
+  if (validated.aiInstructions !== undefined)
+    updates.aiInstructions = validated.aiInstructions;
+  if (validated.productDetails !== undefined)
+    updates.productDetails = validated.productDetails;
+  if (validated.endDay !== undefined) updates.endDay = validated.endDay;
+  if (validated.campaignType !== undefined)
+    updates.campaignType = validated.campaignType;
+  if (validated.status !== undefined) updates.status = validated.status;
+  if (validated.customGreeting !== undefined)
+    updates.customGreeting = validated.customGreeting;
+  if (validated.productLink !== undefined)
+    updates.productLink = validated.productLink;
+  if (validated.brandColor !== undefined)
+    updates.brandColor = validated.brandColor;
+  if (validated.logoUrl !== undefined) updates.logoUrl = validated.logoUrl;
 
   return await prisma.campaign.update({
-    where: { id },
+    where: { id: validatedId },
     data: updates,
   });
 }
 
-export async function deleteCampaign(id: string) {
-  return await prisma.campaign.delete({ where: { id } });
+export async function deleteCampaign(id: unknown) {
+  const validatedId = validateOrThrow(campaignIdSchema, id);
+  return await prisma.campaign.delete({ where: { id: validatedId } });
 }
 
-export async function getCampaignAnalytics(campaignId: string) {
+export async function getCampaignAnalytics(campaignId: unknown) {
+  const validatedId = validateOrThrow(campaignIdSchema, campaignId);
   const [leads, sessions] = await Promise.all([
-    prisma.lead.findMany({ where: { campaignId } }),
-    prisma.session.findMany({ where: { campaignId } }),
+    prisma.lead.findMany({ where: { campaignId: validatedId } }),
+    prisma.session.findMany({ where: { campaignId: validatedId } }),
   ]);
 
   const totalLeads = leads.length;

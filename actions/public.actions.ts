@@ -2,19 +2,30 @@
 
 import { prisma } from "@/lib/db";
 import { google } from "googleapis";
-import { PublicCampaignData, LeadCaptureData } from "@/types/public.types";
-import { calculateLeadPriority } from "@/lib/lead-scoring";
+import { PublicCampaignData } from "@/types/public.types";
 import { CampaignType } from "@/types/campaign.type";
 import { formatDualTimezone } from "@/lib/timezone-utils";
 import { getAvailableSlots } from "@/lib/availability-utils";
+import { validateOrThrow } from "@/lib/validations";
+import {
+  publicIdSchema,
+  campaignOwnerTokensSchema,
+  checkOwnerAvailabilityRangeSchema,
+  bookMeetingSchema,
+  rescheduleMeetingSchema,
+  captureLeadSchema,
+  sendEmailFromOwnerSchema,
+  updateLeadPriorityPublicSchema,
+} from "@/lib/validations";
 
 // Fetch campaign by publicId (safe for anonymous access)
 export async function getCampaignByPublicId(
-  publicId: string
+  publicId: unknown
 ): Promise<PublicCampaignData | null> {
   try {
+    const validatedId = validateOrThrow(publicIdSchema, publicId);
     const campaign = await prisma.campaign.findUnique({
-      where: { publicId, status: "active" },
+      where: { publicId: validatedId, status: "active" },
       select: {
         publicId: true,
         name: true,
@@ -83,10 +94,13 @@ async function refreshGoogleToken(refreshToken: string) {
 }
 
 // Get campaign owner's Google tokens (auto-refreshes if expired)
-export async function getCampaignOwnerTokens(campaignId: string) {
+export async function getCampaignOwnerTokens(campaignId: unknown) {
   try {
+    const validated = validateOrThrow(campaignOwnerTokensSchema, {
+      campaignId,
+    });
     const campaign = await prisma.campaign.findUnique({
-      where: { id: campaignId },
+      where: { id: validated.campaignId },
       select: {
         ownerId: true,
       },
@@ -202,12 +216,17 @@ export async function getCampaignOwnerTokens(campaignId: string) {
 
 // Check owner's calendar availability (merges local settings + Google Calendar)
 export async function checkOwnerAvailability(
-  campaignId: string,
-  startDate: string,
-  endDate: string
+  campaignId: unknown,
+  startDate: unknown,
+  endDate: unknown
 ) {
   try {
-    const tokens = await getCampaignOwnerTokens(campaignId);
+    const validated = validateOrThrow(checkOwnerAvailabilityRangeSchema, {
+      campaignId,
+      startDate,
+      endDate,
+    });
+    const tokens = await getCampaignOwnerTokens(validated.campaignId);
     if (!tokens) {
       return {
         success: false,
@@ -227,8 +246,8 @@ export async function checkOwnerAvailability(
       prisma.busyPeriod.findMany({
         where: {
           userId,
-          endTime: { gte: new Date(startDate) },
-          startTime: { lte: new Date(endDate) },
+          endTime: { gte: new Date(validated.startDate) },
+          startTime: { lte: new Date(validated.endDate) },
         },
         orderBy: { startTime: "asc" },
       }),
@@ -248,8 +267,8 @@ export async function checkOwnerAvailability(
 
     const response = await calendar.events.list({
       calendarId: "primary",
-      timeMin: new Date(startDate).toISOString(),
-      timeMax: new Date(endDate).toISOString(),
+      timeMin: new Date(validated.startDate).toISOString(),
+      timeMax: new Date(validated.endDate).toISOString(),
       singleEvents: true,
       orderBy: "startTime",
     });
@@ -262,8 +281,8 @@ export async function checkOwnerAvailability(
 
     // Generate available slots using utility function
     const slots = getAvailableSlots(
-      new Date(startDate),
-      new Date(endDate),
+      new Date(validated.startDate),
+      new Date(validated.endDate),
       workingHours,
       busyPeriods,
       60, // 60-minute slots
@@ -291,18 +310,17 @@ export async function checkOwnerAvailability(
 
 // Book meeting using owner's calendar
 export async function bookMeetingForCampaign(
-  campaignId: string,
-  leadId: string,
-  meetingData: {
-    title: string;
-    startTime: string;
-    endTime: string;
-    attendeeEmail: string;
-    description?: string;
-  }
+  campaignId: unknown,
+  sessionId: unknown,
+  meetingData: unknown
 ) {
   try {
-    const tokens = await getCampaignOwnerTokens(campaignId);
+    const validated = validateOrThrow(bookMeetingSchema, {
+      campaignId,
+      sessionId,
+      ...((meetingData as Record<string, unknown>) || {}),
+    });
+    const tokens = await getCampaignOwnerTokens(validated.campaignId);
     if (!tokens) {
       return {
         success: false,
@@ -314,11 +332,11 @@ export async function bookMeetingForCampaign(
     const ownerTimezone = tokens.timezone;
 
     // Get lead's timezone from session
-    const lead = await prisma.lead.findUnique({
-      where: { id: leadId },
-      include: { sessions: { orderBy: { createdAt: "desc" }, take: 1 } },
+    const session = await prisma.session.findUnique({
+      where: { id: validated.sessionId },
+      include: { lead: true },
     });
-    const leadTimezone = lead?.sessions[0]?.timezone || null;
+    const leadTimezone = session?.timezone || validated.timezone || null;
 
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
@@ -337,17 +355,17 @@ export async function bookMeetingForCampaign(
       conferenceDataVersion: 1,
       sendUpdates: "all",
       requestBody: {
-        summary: meetingData.title,
-        description: meetingData.description,
+        summary: validated.attendeeName || "Meeting",
+        description: validated.notes,
         start: {
-          dateTime: new Date(meetingData.startTime).toISOString(),
+          dateTime: new Date(validated.startTime).toISOString(),
           timeZone: ownerTimezone,
         },
         end: {
-          dateTime: new Date(meetingData.endTime).toISOString(),
+          dateTime: new Date(validated.endTime).toISOString(),
           timeZone: ownerTimezone,
         },
-        attendees: [{ email: meetingData.attendeeEmail }],
+        attendees: [{ email: validated.attendeeEmail }],
         conferenceData: {
           createRequest: { requestId: `${campaignId}-${Date.now()}` },
         },
@@ -357,10 +375,10 @@ export async function bookMeetingForCampaign(
     // Store meeting in database
     const meeting = await prisma.meeting.create({
       data: {
-        campaignId,
-        leadId,
-        startTime: new Date(meetingData.startTime),
-        endTime: new Date(meetingData.endTime),
+        campaignId: validated.campaignId,
+        leadId: session?.leadId || undefined,
+        startTime: new Date(validated.startTime),
+        endTime: new Date(validated.endTime),
         googleEventId: event.data.id || "",
       },
     });
@@ -377,26 +395,28 @@ export async function bookMeetingForCampaign(
     // Send manual email confirmation to attendee
     try {
       const startTimeFormatted = formatDualTimezone(
-        meetingData.startTime,
+        new Date(validated.startTime).toISOString(),
         ownerTimezone,
         leadTimezone
       );
       const endTimeFormatted = formatDualTimezone(
-        meetingData.endTime,
+        new Date(validated.endTime).toISOString(),
         ownerTimezone,
         leadTimezone
       );
 
-      const emailSubject = `Meeting Confirmed: ${meetingData.title}`;
+      const emailSubject = `Meeting Confirmed: ${
+        validated.attendeeName || "Meeting"
+      }`;
       const emailBody = `
 Hello,
 
 Your meeting has been confirmed!
 
 Meeting Details:
-• Title: ${meetingData.title}
+• Title: ${validated.attendeeName || "Meeting"}
 ${
-  meetingData.description ? `• Description: ${meetingData.description}\n` : ""
+  validated.notes ? `• Description: ${validated.notes}\n` : ""
 }• Start Time: ${startTimeFormatted}
 • End Time: ${endTimeFormatted}
 • Google Meet Link: ${event.data.hangoutLink || "Will be shared shortly"}
@@ -413,13 +433,13 @@ Best regards
       `.trim();
 
       await sendEmailFromOwner(
-        campaignId,
-        meetingData.attendeeEmail,
+        validated.campaignId,
+        validated.attendeeEmail,
         emailSubject,
         emailBody
       );
 
-      console.log("Confirmation email sent to:", meetingData.attendeeEmail);
+      console.log("Confirmation email sent to:", validated.attendeeEmail);
     } catch (emailError) {
       console.error("Failed to send confirmation email:", emailError);
       // Don't fail the whole operation if email fails
@@ -445,13 +465,19 @@ Best regards
 
 // Reschedule an existing meeting
 export async function rescheduleMeetingForCampaign(
-  campaignId: string,
-  googleEventId: string,
-  newStartTime: string,
-  newEndTime: string
+  campaignId: unknown,
+  meetingId: unknown,
+  newStartTime: unknown,
+  newEndTime: unknown
 ) {
   try {
-    const tokens = await getCampaignOwnerTokens(campaignId);
+    const validated = validateOrThrow(rescheduleMeetingSchema, {
+      campaignId,
+      meetingId,
+      newStartTime,
+      newEndTime,
+    });
+    const tokens = await getCampaignOwnerTokens(validated.campaignId);
     if (!tokens) {
       return {
         success: false,
@@ -474,38 +500,50 @@ export async function rescheduleMeetingForCampaign(
 
     const calendar = google.calendar({ version: "v3", auth: oauth2Client });
 
+    // Get meeting details first
+    const meeting = await prisma.meeting.findUnique({
+      where: { id: validated.meetingId },
+      include: { lead: true },
+    });
+
+    if (!meeting) {
+      return { success: false, message: "Meeting not found" };
+    }
+
+    if (!meeting.googleEventId) {
+      return {
+        success: false,
+        message: "Meeting has no Google Calendar event",
+      };
+    }
+
     // Update the event in Google Calendar
     const event = await calendar.events.patch({
       calendarId: "primary",
-      eventId: googleEventId,
+      eventId: meeting.googleEventId,
       sendUpdates: "all",
       requestBody: {
         start: {
-          dateTime: new Date(newStartTime).toISOString(),
+          dateTime: new Date(validated.newStartTime).toISOString(),
           timeZone: ownerTimezone,
         },
         end: {
-          dateTime: new Date(newEndTime).toISOString(),
+          dateTime: new Date(validated.newEndTime).toISOString(),
           timeZone: ownerTimezone,
         },
       },
     });
 
-    // Update meeting in database and get meeting details
-    const meeting = await prisma.meeting.findFirst({
-      where: { googleEventId },
-      include: { lead: true },
+    // Update meeting in database
+    await prisma.meeting.update({
+      where: { id: validated.meetingId },
+      data: {
+        startTime: new Date(validated.newStartTime),
+        endTime: new Date(validated.newEndTime),
+      },
     });
 
-    if (meeting && meeting.lead?.email) {
-      await prisma.meeting.updateMany({
-        where: { googleEventId },
-        data: {
-          startTime: new Date(newStartTime),
-          endTime: new Date(newEndTime),
-        },
-      });
-
+    if (meeting.lead?.email) {
       // Send reschedule confirmation email to the attendee
       try {
         const formatDateTime = (isoString: string) => {
@@ -527,8 +565,10 @@ Your meeting has been rescheduled to a new time.
 
 Updated Meeting Details:
 • Title: ${event.data.summary || "Your Meeting"}
-• New Start Time: ${formatDateTime(newStartTime)}
-• New End Time: ${formatDateTime(newEndTime)}
+• New Start Time: ${formatDateTime(
+          new Date(validated.newStartTime).toISOString()
+        )}
+• New End Time: ${formatDateTime(new Date(validated.newEndTime).toISOString())}
 • Google Meet Link: ${event.data.hangoutLink || "Will be shared shortly"}
 • Calendar Event: ${event.data.htmlLink}
 
@@ -540,7 +580,7 @@ Best regards
         `.trim();
 
         await sendEmailFromOwner(
-          campaignId,
+          validated.campaignId,
           meeting.lead.email,
           emailSubject,
           emailBody
@@ -560,9 +600,9 @@ Best regards
     }
 
     console.log("Meeting rescheduled:", {
-      googleEventId,
-      newStartTime,
-      newEndTime,
+      meetingId: validated.meetingId,
+      newStartTime: validated.newStartTime,
+      newEndTime: validated.newEndTime,
       htmlLink: event.data.htmlLink,
     });
 
@@ -585,14 +625,19 @@ Best regards
 
 // Capture lead for session
 export async function captureLeadForSession(
-  sessionId: string,
-  campaignId: string,
-  leadData: LeadCaptureData
+  sessionId: unknown,
+  campaignId: unknown,
+  leadData: unknown
 ) {
   try {
+    const validated = validateOrThrow(captureLeadSchema, {
+      sessionId,
+      campaignId,
+      ...((leadData as Record<string, unknown>) || {}),
+    });
     // Check if lead already exists for this session
     const existingSession = await prisma.session.findUnique({
-      where: { id: sessionId },
+      where: { id: validated.sessionId },
       include: { lead: true },
     });
 
@@ -601,9 +646,9 @@ export async function captureLeadForSession(
       const updatedLead = await prisma.lead.update({
         where: { id: existingSession.leadId! },
         data: {
-          name: leadData.name || existingSession.lead.name,
-          email: leadData.email || existingSession.lead.email,
-          phone: leadData.phone || existingSession.lead.phone,
+          name: validated.name || existingSession.lead.name,
+          email: validated.email || existingSession.lead.email,
+          phone: validated.phone || existingSession.lead.phone,
         },
       });
 
@@ -617,10 +662,10 @@ export async function captureLeadForSession(
     // Create new lead with initial priority score of 50
     const lead = await prisma.lead.create({
       data: {
-        campaignId,
-        name: leadData.name,
-        email: leadData.email,
-        phone: leadData.phone,
+        campaignId: validated.campaignId,
+        name: validated.name,
+        email: validated.email,
+        phone: validated.phone,
         priorityScore: 50,
         status: "new",
       },
@@ -628,7 +673,7 @@ export async function captureLeadForSession(
 
     // Link lead to session
     await prisma.session.update({
-      where: { id: sessionId },
+      where: { id: validated.sessionId },
       data: { leadId: lead.id },
     });
 
@@ -647,13 +692,19 @@ export async function captureLeadForSession(
 
 // Send email from campaign owner
 export async function sendEmailFromOwner(
-  campaignId: string,
-  to: string,
-  subject: string,
-  body: string
+  campaignId: unknown,
+  to: unknown,
+  subject: unknown,
+  body: unknown
 ) {
   try {
-    const tokens = await getCampaignOwnerTokens(campaignId);
+    const validated = validateOrThrow(sendEmailFromOwnerSchema, {
+      campaignId,
+      to,
+      subject,
+      htmlBody: body,
+    });
+    const tokens = await getCampaignOwnerTokens(validated.campaignId);
     if (!tokens) {
       return {
         success: false,
@@ -675,11 +726,11 @@ export async function sendEmailFromOwner(
     const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
     const message = [
-      `To: ${to}`,
+      `To: ${validated.to}`,
       `From: ${tokens.email}`,
-      `Subject: ${subject}`,
+      `Subject: ${validated.subject}`,
       "",
-      body,
+      validated.htmlBody || validated.textBody || "",
     ].join("\n");
 
     const encodedMessage = Buffer.from(message)
@@ -704,27 +755,26 @@ export async function sendEmailFromOwner(
 
 // Update lead priority score after conversation
 export async function updateLeadPriorityScore(
-  leadId: string,
-  engagementData: {
-    messagesExchanged: number;
-    hadEmail: boolean;
-    hadPhone: boolean;
-    bookedMeeting: boolean;
-    conversationDuration: number; // in seconds
-  }
+  campaignId: unknown,
+  leadId: unknown,
+  score: unknown
 ) {
   try {
-    const priorityScore = calculateLeadPriority(engagementData);
+    const validated = validateOrThrow(updateLeadPriorityPublicSchema, {
+      campaignId,
+      leadId,
+      score,
+    });
 
     await prisma.lead.update({
-      where: { id: leadId },
-      data: { priorityScore },
+      where: { id: validated.leadId },
+      data: { priorityScore: validated.score },
     });
 
     return {
       success: true,
       message: "Priority score updated",
-      data: { priorityScore },
+      data: { priorityScore: validated.score },
     };
   } catch (error) {
     console.error("Error updating priority score:", error);

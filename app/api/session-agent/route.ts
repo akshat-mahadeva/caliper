@@ -6,6 +6,7 @@ import { SessionContext } from "@/types/public.types";
 import { updateLeadPriorityScore } from "@/actions/public.actions";
 import { getTimezoneFromIP } from "@/lib/ip-timezone";
 import { headers } from "next/headers";
+import { calculateLeadPriority } from "@/lib/lead-scoring";
 
 export async function POST(request: Request) {
   try {
@@ -139,14 +140,21 @@ export async function POST(request: Request) {
         where: { leadId: session.leadId },
       });
 
-      // Update priority score asynchronously (don't block response)
-      updateLeadPriorityScore(session.leadId, {
+      // Calculate priority score
+      const priorityScore = calculateLeadPriority({
         messagesExchanged: messageCount,
         hadEmail,
         hadPhone,
         bookedMeeting: !!bookedMeeting,
         conversationDuration,
-      }).catch((error) =>
+      });
+
+      // Update priority score asynchronously (don't block response)
+      updateLeadPriorityScore(
+        fullCampaign.id,
+        session.leadId,
+        priorityScore
+      ).catch((error) =>
         console.error("Failed to update lead priority:", error)
       );
     }

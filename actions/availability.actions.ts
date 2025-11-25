@@ -1,7 +1,13 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { validateOrThrow } from "@/lib/validations";
 import {
+  workingHoursInputSchema,
+  workingHoursUpdateSchema,
+  busyPeriodInputSchema,
+} from "@/lib/validations";
+import type {
   WorkingHoursInput,
   WorkingHoursUpdate,
   BusyPeriodInput,
@@ -11,34 +17,6 @@ import {
   getDefaultWorkingHoursInput,
 } from "@/lib/availability-utils";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
-
-// Validation schemas
-const workingHoursInputSchema = z.object({
-  dayOfWeek: z.number().min(0).max(6),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
-  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
-  isEnabled: z.boolean(),
-});
-
-const workingHoursUpdateSchema = z.object({
-  startTime: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/)
-    .optional(),
-  endTime: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/)
-    .optional(),
-  isEnabled: z.boolean().optional(),
-});
-
-const busyPeriodInputSchema = z.object({
-  startTime: z.coerce.date(),
-  endTime: z.coerce.date(),
-  reason: z.string().optional(),
-  isRecurring: z.boolean().optional(),
-});
 
 // ============================================
 // Working Hours Actions
@@ -74,7 +52,7 @@ export async function setWorkingHours(
   input: WorkingHoursInput
 ) {
   try {
-    const validated = workingHoursInputSchema.parse(input);
+    const validated = validateOrThrow(workingHoursInputSchema, input);
 
     // Validate time range
     if (!isValidTimeRange(validated.startTime, validated.endTime)) {
@@ -106,9 +84,6 @@ export async function setWorkingHours(
     return { success: true, data: workingHours };
   } catch (error) {
     console.error("Error setting working hours:", error);
-    if (error instanceof z.ZodError) {
-      return { success: false, error: "Invalid input data" };
-    }
     return { success: false, error: "Failed to set working hours" };
   }
 }
@@ -122,7 +97,7 @@ export async function updateWorkingHours(
   update: WorkingHoursUpdate
 ) {
   try {
-    const validated = workingHoursUpdateSchema.parse(update);
+    const validated = validateOrThrow(workingHoursUpdateSchema, update);
 
     // If both times are being updated, validate range
     if (validated.startTime && validated.endTime) {
@@ -164,9 +139,6 @@ export async function updateWorkingHours(
     return { success: true, data: workingHours };
   } catch (error) {
     console.error("Error updating working hours:", error);
-    if (error instanceof z.ZodError) {
-      return { success: false, error: "Invalid input data" };
-    }
     return { success: false, error: "Failed to update working hours" };
   }
 }
@@ -265,7 +237,7 @@ export async function getBusyPeriods(
  */
 export async function addBusyPeriod(userId: string, input: BusyPeriodInput) {
   try {
-    const validated = busyPeriodInputSchema.parse(input);
+    const validated = validateOrThrow(busyPeriodInputSchema, input);
 
     // Validate time range
     if (validated.startTime >= validated.endTime) {
@@ -286,9 +258,6 @@ export async function addBusyPeriod(userId: string, input: BusyPeriodInput) {
     return { success: true, data: busyPeriod };
   } catch (error) {
     console.error("Error adding busy period:", error);
-    if (error instanceof z.ZodError) {
-      return { success: false, error: "Invalid input data" };
-    }
     return { success: false, error: "Failed to add busy period" };
   }
 }

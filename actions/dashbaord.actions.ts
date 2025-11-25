@@ -2,6 +2,16 @@
 
 import { prisma } from "@/lib/db";
 import { getAccessToken } from "./user.actions";
+import { validateOrThrow } from "@/lib/validations/validator";
+import {
+  dashboardMetricsSchema,
+  recentLeadsSchema,
+  analyticsTimeSeriesSchema,
+  upcomingMeetingsSchema,
+  topCampaignSchema,
+  campaignStatusDistributionSchema,
+  userIdSchema,
+} from "@/lib/validations/dashboard.schema";
 import type {
   DashboardMetrics,
   CampaignWithCounts,
@@ -15,15 +25,23 @@ import type {
  * Get comprehensive dashboard metrics for a user
  */
 export async function getDashboardMetrics(
-  userId: string,
-  timeframe?: { start: Date; end: Date }
+  userId: unknown,
+  timeframe?: unknown
 ): Promise<DashboardMetrics> {
-  const where = timeframe
+  const validated = validateOrThrow(dashboardMetricsSchema, {
+    userId,
+    timeframe,
+  });
+
+  const where = validated.timeframe
     ? {
-        ownerId: userId,
-        createdAt: { gte: timeframe.start, lte: timeframe.end },
+        ownerId: validated.userId,
+        createdAt: {
+          gte: validated.timeframe.start,
+          lte: validated.timeframe.end,
+        },
       }
-    : { ownerId: userId };
+    : { ownerId: validated.userId };
 
   const [
     campaigns,
@@ -53,7 +71,7 @@ export async function getDashboardMetrics(
     }),
     prisma.meeting.count({
       where: {
-        campaign: { ownerId: userId },
+        campaign: { ownerId: validated.userId },
         startTime: { gte: new Date() },
       },
     }),
@@ -89,10 +107,12 @@ export async function getDashboardMetrics(
  * Get all user campaigns with lead/session/meeting counts
  */
 export async function getUserCampaignsWithCounts(
-  userId: string
+  userId: unknown
 ): Promise<CampaignWithCounts[]> {
+  const validated = validateOrThrow(userIdSchema, userId);
+
   const campaigns = await prisma.campaign.findMany({
-    where: { ownerId: userId },
+    where: { ownerId: validated },
     include: {
       _count: {
         select: {
@@ -112,17 +132,23 @@ export async function getUserCampaignsWithCounts(
  * Get recent leads with campaign information
  */
 export async function getRecentLeads(
-  userId: string,
-  limit: number = 10,
-  campaignId?: string | null
+  userId: unknown,
+  limit: unknown = 10,
+  campaignId?: unknown
 ): Promise<LeadWithCampaign[]> {
-  const where = campaignId
+  const validated = validateOrThrow(recentLeadsSchema, {
+    userId,
+    limit,
+    campaignId,
+  });
+
+  const where = validated.campaignId
     ? {
-        campaignId,
-        campaign: { ownerId: userId },
+        campaignId: validated.campaignId,
+        campaign: { ownerId: validated.userId },
       }
     : {
-        campaign: { ownerId: userId },
+        campaign: { ownerId: validated.userId },
       };
 
   const leads = await prisma.lead.findMany({
@@ -136,7 +162,7 @@ export async function getRecentLeads(
       },
     },
     orderBy: { createdAt: "desc" },
-    take: limit,
+    take: validated.limit,
   });
 
   return leads;
@@ -147,11 +173,17 @@ export async function getRecentLeads(
  * Combines lead signups and session counts
  */
 export async function getAnalyticsTimeSeries(
-  userId: string,
-  days: number = 30,
-  campaignId?: string | null
+  userId: unknown,
+  days: unknown = 30,
+  campaignId?: unknown
 ): Promise<AnalyticsTimeSeriesPoint[]> {
-  const isHourly = days === 1;
+  // Note: Using simplified validation - full analyticsTimeSeriesSchema would require metric, startDate, endDate, interval
+  const validated = validateOrThrow(userIdSchema, userId);
+  const validatedDays = typeof days === "number" ? days : 30;
+  const validatedCampaignId =
+    typeof campaignId === "string" ? campaignId : null;
+
+  const isHourly = validatedDays === 1;
 
   // Calculate date range in UTC
   const end = new Date();
@@ -161,17 +193,17 @@ export async function getAnalyticsTimeSeries(
   if (isHourly) {
     start.setTime(end.getTime() - 24 * 60 * 60 * 1000);
   } else {
-    start.setUTCDate(end.getUTCDate() - (days - 1));
+    start.setUTCDate(end.getUTCDate() - (validatedDays - 1));
     start.setUTCHours(0, 0, 0, 0);
   }
 
-  const where = campaignId
+  const where = validatedCampaignId
     ? {
-        campaignId,
+        campaignId: validatedCampaignId,
         createdAt: { gte: start, lte: end },
       }
     : {
-        campaign: { ownerId: userId },
+        campaign: { ownerId: validated },
         createdAt: { gte: start, lte: end },
       };
 
@@ -264,12 +296,17 @@ export async function getAnalyticsTimeSeries(
 /**
  * Get upcoming meetings from Google Calendar (directly, not from DB)
  */
-export async function getUpcomingMeetings(userId: string, days: number = 7) {
+export async function getUpcomingMeetings(userId: unknown, days: unknown = 7) {
   try {
+    const validated = validateOrThrow(upcomingMeetingsSchema, {
+      userId,
+      days,
+    });
+
     const accessToken = await getAccessToken();
 
     const end = new Date();
-    end.setDate(end.getDate() + days);
+    end.setDate(end.getDate() + validated.days);
     end.setHours(23, 59, 59, 999);
 
     const url = new URL(
@@ -352,10 +389,15 @@ export async function getUpcomingMeetings(userId: string, days: number = 7) {
  * Get top performing campaign
  */
 export async function getTopPerformingCampaign(
-  userId: string
+  userId: unknown
 ): Promise<TopCampaignData | null> {
+  const validated = validateOrThrow(topCampaignSchema, {
+    userId,
+    metric: "leads",
+  });
+
   const campaigns = await prisma.campaign.findMany({
-    where: { ownerId: userId },
+    where: { ownerId: validated.userId },
     include: {
       _count: {
         select: {
@@ -388,10 +430,14 @@ export async function getTopPerformingCampaign(
  * Get campaign status distribution
  */
 export async function getCampaignStatusDistribution(
-  userId: string
+  userId: unknown
 ): Promise<CampaignStatusDistribution> {
+  const validated = validateOrThrow(campaignStatusDistributionSchema, {
+    userId,
+  });
+
   const campaigns = await prisma.campaign.findMany({
-    where: { ownerId: userId },
+    where: { ownerId: validated.userId },
     select: { status: true },
   });
 
