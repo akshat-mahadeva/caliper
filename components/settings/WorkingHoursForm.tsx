@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 interface WorkingHoursFormProps {
   userId: string;
@@ -54,23 +55,28 @@ export function WorkingHoursForm({ userId }: WorkingHoursFormProps) {
     };
   };
 
-  const handleSaveDay = async (dayOfWeek: number) => {
-    const hours = getHoursForDay(dayOfWeek);
-
-    await setWorkingHours.mutateAsync({
-      userId,
-      input: {
-        dayOfWeek,
-        startTime: hours.startTime,
-        endTime: hours.endTime,
-        isEnabled: hours.isEnabled,
-      },
-    });
-
-    // Clear local edit state after save
-    const newEditedHours = { ...editedHours };
-    delete newEditedHours[dayOfWeek];
-    setEditedHours(newEditedHours);
+  const handleSaveAll = async () => {
+    try {
+      // Save all days that have changes
+      for (const dayOfWeek in editedHours) {
+        const day = parseInt(dayOfWeek);
+        const hours = editedHours[day];
+        await setWorkingHours.mutateAsync({
+          userId,
+          input: {
+            dayOfWeek: day,
+            startTime: hours.startTime,
+            endTime: hours.endTime,
+            isEnabled: hours.isEnabled,
+          },
+        });
+      }
+      // Clear all local edit state after save
+      setEditedHours({});
+      toast.success("Working hours updated successfully");
+    } catch {
+      toast.error("Failed to update working hours");
+    }
   };
 
   const handleToggleDay = (dayOfWeek: number, isEnabled: boolean) => {
@@ -93,8 +99,8 @@ export function WorkingHoursForm({ userId }: WorkingHoursFormProps) {
     });
   };
 
-  const hasChanges = (dayOfWeek: number) => {
-    return editedHours[dayOfWeek] !== undefined;
+  const hasAnyChanges = () => {
+    return Object.keys(editedHours).length > 0;
   };
 
   if (isLoading) {
@@ -108,16 +114,29 @@ export function WorkingHoursForm({ userId }: WorkingHoursFormProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Working Hours</CardTitle>
-        <CardDescription>
-          Set your available hours for each day of the week. These will be used
-          when scheduling meetings.
-        </CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Working Hours</CardTitle>
+            <CardDescription>
+              Set your available hours for each day of the week. These will be
+              used when scheduling meetings.
+            </CardDescription>
+          </div>
+          <Button
+            onClick={handleSaveAll}
+            disabled={!hasAnyChanges() || setWorkingHours.isPending}
+          >
+            {setWorkingHours.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              "Save Changes"
+            )}
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {DAY_NAMES.map((dayName, dayOfWeek) => {
           const hours = getHoursForDay(dayOfWeek);
-          const changed = hasChanges(dayOfWeek);
 
           return (
             <div
@@ -145,6 +164,7 @@ export function WorkingHoursForm({ userId }: WorkingHoursFormProps) {
                       handleTimeChange(dayOfWeek, "startTime", e.target.value)
                     }
                     disabled={!hours.isEnabled}
+                    className="appearance-none bg-input-field [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
                   />
                 </div>
                 <span className="text-muted-foreground">to</span>
@@ -155,23 +175,11 @@ export function WorkingHoursForm({ userId }: WorkingHoursFormProps) {
                     onChange={(e) =>
                       handleTimeChange(dayOfWeek, "endTime", e.target.value)
                     }
+                    className="appearance-none bg-input-field [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
                     disabled={!hours.isEnabled}
                   />
                 </div>
               </div>
-
-              <Button
-                size="sm"
-                onClick={() => handleSaveDay(dayOfWeek)}
-                disabled={!changed || setWorkingHours.isPending}
-                variant={changed ? "default" : "outline"}
-              >
-                {setWorkingHours.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  "Save"
-                )}
-              </Button>
             </div>
           );
         })}
