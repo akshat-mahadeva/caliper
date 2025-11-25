@@ -53,7 +53,7 @@ export function hasConflictWithBusyPeriods(
 
 /**
  * Generate available time slots for a given date range
- * considering working hours, busy periods, and optionally Google Calendar events
+ * considering working hours, busy periods, daily break, and optionally Google Calendar events
  */
 export function getAvailableSlots(
   startDate: Date,
@@ -61,7 +61,12 @@ export function getAvailableSlots(
   workingHours: WorkingHours[],
   busyPeriods: BusyPeriod[],
   slotDurationMinutes: number = 60,
-  calendarEvents?: Array<{ start: string; end: string; summary: string }>
+  calendarEvents?: Array<{ start: string; end: string; summary: string }>,
+  breakSettings?: {
+    breakEnabled: boolean;
+    breakStartTime: string;
+    breakEndTime: string;
+  }
 ): TimeSlot[] {
   const slots: TimeSlot[] = [];
   const currentDate = new Date(startDate);
@@ -109,6 +114,24 @@ export function getAvailableSlots(
           if (busyConflict.hasConflict) {
             reason =
               busyConflict.conflictingPeriods[0]?.reason || "Busy period";
+          }
+
+          // Check daily break if enabled
+          if (available && breakSettings?.breakEnabled) {
+            const slotStartTime = slotStart.toTimeString().slice(0, 5);
+            const slotEndTime = slotEnd.toTimeString().slice(0, 5);
+
+            // Check if slot overlaps with break time
+            const breakStart = breakSettings.breakStartTime;
+            const breakEnd = breakSettings.breakEndTime;
+
+            const overlapsBreak =
+              slotStartTime < breakEnd && slotEndTime > breakStart;
+
+            if (overlapsBreak) {
+              available = false;
+              reason = "Daily break";
+            }
           }
 
           // Check calendar events if provided
@@ -205,7 +228,12 @@ export function getNextAvailableSlot(
   workingHours: WorkingHours[],
   busyPeriods: BusyPeriod[],
   slotDurationMinutes: number = 60,
-  searchDays: number = 14
+  searchDays: number = 14,
+  breakSettings?: {
+    breakEnabled: boolean;
+    breakStartTime: string;
+    breakEndTime: string;
+  }
 ): TimeSlot | null {
   const endDate = new Date(afterDate);
   endDate.setDate(endDate.getDate() + searchDays);
@@ -215,7 +243,9 @@ export function getNextAvailableSlot(
     endDate,
     workingHours,
     busyPeriods,
-    slotDurationMinutes
+    slotDurationMinutes,
+    undefined,
+    breakSettings
   );
 
   return slots.find((slot) => slot.available) || null;

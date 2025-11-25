@@ -220,8 +220,8 @@ export async function checkOwnerAvailability(
 
     const userId = tokens.userId;
 
-    // Fetch owner's working hours and busy periods
-    const [workingHours, busyPeriods] = await Promise.all([
+    // Fetch owner's working hours, busy periods, and break settings
+    const [workingHours, busyPeriods, user] = await Promise.all([
       prisma.workingHours.findMany({
         where: { userId },
         orderBy: { dayOfWeek: "asc" },
@@ -233,6 +233,14 @@ export async function checkOwnerAvailability(
           startTime: { lte: new Date(validated.endDate) },
         },
         orderBy: { startTime: "asc" },
+      }),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          breakEnabled: true,
+          breakStartTime: true,
+          breakEndTime: true,
+        },
       }),
     ]);
 
@@ -269,7 +277,14 @@ export async function checkOwnerAvailability(
       workingHours,
       busyPeriods,
       60, // 60-minute slots
-      calendarEvents
+      calendarEvents,
+      user
+        ? {
+            breakEnabled: user.breakEnabled,
+            breakStartTime: user.breakStartTime,
+            breakEndTime: user.breakEndTime,
+          }
+        : undefined
     );
 
     return {

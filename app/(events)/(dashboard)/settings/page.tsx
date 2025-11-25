@@ -3,6 +3,7 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkingHoursForm } from "@/components/settings/WorkingHoursForm";
 import { BusyPeriodsManager } from "@/components/settings/BusyPeriodsManager";
+import { DailyBreakForm } from "@/components/settings/DailyBreakForm";
 import EditProfileForm from "@/components/user/EditProfileForm";
 import { useUser } from "@/hooks/use-user";
 import { Loader2 } from "lucide-react";
@@ -39,9 +40,10 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3 lg:w-[600px]">
+        <TabsList className="grid w-full grid-cols-4 lg:w-[800px]">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="availability">Availability</TabsTrigger>
+          <TabsTrigger value="daily-break">Daily Break</TabsTrigger>
           <TabsTrigger value="busy-periods">Busy Periods</TabsTrigger>
         </TabsList>
 
@@ -60,6 +62,10 @@ export default function SettingsPage() {
 
         <TabsContent value="availability" className="space-y-4">
           <WorkingHoursForm userId={user.id} />
+        </TabsContent>
+
+        <TabsContent value="daily-break" className="space-y-4">
+          <DailyBreakForm />
         </TabsContent>
 
         <TabsContent value="busy-periods" className="space-y-4">

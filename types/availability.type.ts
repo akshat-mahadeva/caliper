@@ -42,6 +42,13 @@ export interface BusyPeriodInput {
   isRecurring?: boolean;
 }
 
+// Break Settings Types
+export interface BreakSettings {
+  breakEnabled: boolean;
+  breakStartTime: string; // HH:mm format (e.g., "13:00")
+  breakEndTime: string; // HH:mm format (e.g., "14:00")
+}
+
 // Availability Settings (combined view)
 export interface AvailabilitySettings {
   workingHours: WorkingHours[];

@@ -6,11 +6,13 @@ import {
   workingHoursInputSchema,
   workingHoursUpdateSchema,
   busyPeriodInputSchema,
+  breakSettingsSchema,
 } from "@/lib/validations";
 import type {
   WorkingHoursInput,
   WorkingHoursUpdate,
   BusyPeriodInput,
+  BreakSettings,
 } from "@/types/availability.type";
 import {
   isValidTimeRange,
@@ -346,5 +348,74 @@ export async function getAvailabilitySettings(userId: string) {
   } catch (error) {
     console.error("Error fetching availability settings:", error);
     return { success: false, error: "Failed to fetch availability settings" };
+  }
+}
+
+// ============================================
+// Daily Break Settings Actions
+// ============================================
+
+/**
+ * Get daily break settings for a user
+ */
+export async function getBreakSettings(userId: string) {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        breakEnabled: true,
+        breakStartTime: true,
+        breakEndTime: true,
+      },
+    });
+
+    if (!user) {
+      return { success: false, error: "User not found" };
+    }
+
+    return { success: true, data: user };
+  } catch (error) {
+    console.error("Error fetching break settings:", error);
+    return { success: false, error: "Failed to fetch break settings" };
+  }
+}
+
+/**
+ * Update daily break settings for a user
+ */
+export async function updateBreakSettings(
+  userId: string,
+  input: BreakSettings
+) {
+  try {
+    const validated = validateOrThrow(breakSettingsSchema, input);
+
+    // Validate time range
+    if (!isValidTimeRange(validated.breakStartTime, validated.breakEndTime)) {
+      return {
+        success: false,
+        error: "Break end time must be after start time",
+      };
+    }
+
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        breakEnabled: validated.breakEnabled,
+        breakStartTime: validated.breakStartTime,
+        breakEndTime: validated.breakEndTime,
+      },
+      select: {
+        breakEnabled: true,
+        breakStartTime: true,
+        breakEndTime: true,
+      },
+    });
+
+    revalidatePath("/settings");
+    return { success: true, data: user };
+  } catch (error) {
+    console.error("Error updating break settings:", error);
+    return { success: false, error: "Failed to update break settings" };
   }
 }

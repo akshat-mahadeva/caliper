@@ -61,6 +61,17 @@ export const deleteBusyPeriodSchema = z.object({
   userId: z.string().min(1),
 });
 
+// Daily Break Settings Schema
+export const breakSettingsSchema = z.object({
+  breakEnabled: z.boolean(),
+  breakStartTime: z
+    .string()
+    .regex(timeFormatRegex, "Invalid time format (HH:MM)"),
+  breakEndTime: z
+    .string()
+    .regex(timeFormatRegex, "Invalid time format (HH:MM)"),
+});
+
 // Export inferred types
 export type WorkingHoursInput = z.infer<typeof workingHoursInputSchema>;
 export type WorkingHoursUpdate = z.infer<typeof workingHoursUpdateSchema>;
@@ -68,3 +79,4 @@ export type BusyPeriodInput = z.infer<typeof busyPeriodInputSchema>;
 export type BusyPeriodUpdate = z.infer<typeof busyPeriodUpdateSchema>;
 export type GetBusyPeriodsInput = z.infer<typeof getBusyPeriodsSchema>;
 export type DeleteBusyPeriodInput = z.infer<typeof deleteBusyPeriodSchema>;
+export type BreakSettings = z.infer<typeof breakSettingsSchema>;
