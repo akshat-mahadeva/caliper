@@ -30,10 +30,12 @@ model User {
   refreshToken String?   @db.Text
   tokenExpiry  DateTime?
 
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  lastLoginAt DateTime?
-  campaigns   Campaign[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  lastLoginAt  DateTime?
+  campaigns    Campaign[]
+  workingHours WorkingHours[]
+  busyPeriods  BusyPeriod[]
 
   @@index([email])
   @@index([googleId])
@@ -123,6 +125,47 @@ model Session {
   utmSource   String?
   utmMedium   String?
   utmCampaign String?
+  timezone    String? // Lead/visitor timezone (IANA format)
 
   createdAt DateTime @default(now())
+}
+
+// ============================================
+// AVAILABILITY & WORKING HOURS
+// ============================================
+
+// User's weekly working hours (repeating pattern)
+model WorkingHours {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  dayOfWeek Int // 0=Sunday, 1=Monday, 2=Tuesday, ..., 6=Saturday
+  startTime String // HH:mm format (e.g., "09:00")
+  endTime   String // HH:mm format (e.g., "17:00")
+  isEnabled Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, dayOfWeek])
+  @@index([userId])
+}
+
+// User's busy/unavailable periods (overrides working hours)
+model BusyPeriod {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  startTime   DateTime // Full datetime in UTC
+  endTime     DateTime // Full datetime in UTC
+  reason      String? // "Vacation", "Meeting", "Out of office", etc.
+  isRecurring Boolean  @default(false) // Future: support recurring patterns
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([startTime, endTime])
 }

@@ -112,7 +112,7 @@ const DashboardPage = () => {
       <section className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">Analytics</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">Analytics</h2>
             <p className="text-sm text-muted-foreground">
               Track performance and engagement metrics
             </p>

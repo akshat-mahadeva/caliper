@@ -5,6 +5,8 @@ import { google } from "googleapis";
 import { PublicCampaignData, LeadCaptureData } from "@/types/public.types";
 import { calculateLeadPriority } from "@/lib/lead-scoring";
 import { CampaignType } from "@/types/campaign.type";
+import { formatDualTimezone } from "@/lib/timezone-utils";
+import { getAvailableSlots } from "@/lib/availability-utils";
 
 // Fetch campaign by publicId (safe for anonymous access)
 export async function getCampaignByPublicId(
@@ -107,6 +109,7 @@ export async function getCampaignOwnerTokens(campaignId: string) {
         refreshToken: true,
         tokenExpiry: true,
         email: true,
+        timezone: true,
       },
     });
 
@@ -118,7 +121,14 @@ export async function getCampaignOwnerTokens(campaignId: string) {
       return null;
     }
 
-    const { id: userId, accessToken, refreshToken, tokenExpiry, email } = owner;
+    const {
+      id: userId,
+      accessToken,
+      refreshToken,
+      tokenExpiry,
+      email,
+      timezone,
+    } = owner;
 
     console.log("[TOKEN DEBUG] User data:", {
       userId,
@@ -167,6 +177,8 @@ export async function getCampaignOwnerTokens(campaignId: string) {
         refreshToken: refreshToken,
         tokenExpiry: refreshed.tokenExpiry,
         email: email,
+        timezone: timezone || "UTC",
+        userId,
       };
     }
 
@@ -174,14 +186,21 @@ export async function getCampaignOwnerTokens(campaignId: string) {
     console.log(
       `[TOKEN] Using existing valid token for user ${userId}. Expires: ${tokenExpiry}`
     );
-    return { accessToken, refreshToken, tokenExpiry, email };
+    return {
+      accessToken,
+      refreshToken,
+      tokenExpiry,
+      email,
+      timezone: timezone || "UTC",
+      userId,
+    };
   } catch (error) {
     console.error("[TOKEN ERROR] Error fetching owner tokens:", error);
     return null;
   }
 }
 
-// Check owner's calendar availability
+// Check owner's calendar availability (merges local settings + Google Calendar)
 export async function checkOwnerAvailability(
   campaignId: string,
   startDate: string,
@@ -196,6 +215,24 @@ export async function checkOwnerAvailability(
           "Owner authentication required. Please ask the campaign owner to log in again.",
       };
     }
+
+    const userId = tokens.userId;
+
+    // Fetch owner's working hours and busy periods
+    const [workingHours, busyPeriods] = await Promise.all([
+      prisma.workingHours.findMany({
+        where: { userId },
+        orderBy: { dayOfWeek: "asc" },
+      }),
+      prisma.busyPeriod.findMany({
+        where: {
+          userId,
+          endTime: { gte: new Date(startDate) },
+          startTime: { lte: new Date(endDate) },
+        },
+        orderBy: { startTime: "asc" },
+      }),
+    ]);
 
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
@@ -217,11 +254,32 @@ export async function checkOwnerAvailability(
       orderBy: "startTime",
     });
 
-    const busySlots = response.data.items || [];
+    const calendarEvents = (response.data.items || []).map((event) => ({
+      summary: event.summary || "Busy",
+      start: event.start?.dateTime || event.start?.date || "",
+      end: event.end?.dateTime || event.end?.date || "",
+    }));
+
+    // Generate available slots using utility function
+    const slots = getAvailableSlots(
+      new Date(startDate),
+      new Date(endDate),
+      workingHours,
+      busyPeriods,
+      60, // 60-minute slots
+      calendarEvents
+    );
+
     return {
       success: true,
       message: "Availability checked",
-      data: { busySlots, available: busySlots.length === 0 },
+      data: {
+        slots,
+        workingHours,
+        busyPeriods,
+        calendarEvents,
+        hasLocalSettings: workingHours.length > 0,
+      },
     };
   } catch (error) {
     console.error("Error checking availability:", error);
@@ -253,6 +311,15 @@ export async function bookMeetingForCampaign(
       };
     }
 
+    const ownerTimezone = tokens.timezone;
+
+    // Get lead's timezone from session
+    const lead = await prisma.lead.findUnique({
+      where: { id: leadId },
+      include: { sessions: { orderBy: { createdAt: "desc" }, take: 1 } },
+    });
+    const leadTimezone = lead?.sessions[0]?.timezone || null;
+
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
       process.env.GOOGLE_CLIENT_SECRET
@@ -274,11 +341,11 @@ export async function bookMeetingForCampaign(
         description: meetingData.description,
         start: {
           dateTime: new Date(meetingData.startTime).toISOString(),
-          timeZone: "Asia/Kolkata",
+          timeZone: ownerTimezone,
         },
         end: {
           dateTime: new Date(meetingData.endTime).toISOString(),
-          timeZone: "Asia/Kolkata",
+          timeZone: ownerTimezone,
         },
         attendees: [{ email: meetingData.attendeeEmail }],
         conferenceData: {
@@ -309,14 +376,16 @@ export async function bookMeetingForCampaign(
 
     // Send manual email confirmation to attendee
     try {
-      const formatDateTime = (isoString: string) => {
-        const date = new Date(isoString);
-        return new Intl.DateTimeFormat("en-IN", {
-          timeZone: "Asia/Kolkata",
-          dateStyle: "full",
-          timeStyle: "short",
-        }).format(date);
-      };
+      const startTimeFormatted = formatDualTimezone(
+        meetingData.startTime,
+        ownerTimezone,
+        leadTimezone
+      );
+      const endTimeFormatted = formatDualTimezone(
+        meetingData.endTime,
+        ownerTimezone,
+        leadTimezone
+      );
 
       const emailSubject = `Meeting Confirmed: ${meetingData.title}`;
       const emailBody = `
@@ -328,8 +397,8 @@ Meeting Details:
 • Title: ${meetingData.title}
 ${
   meetingData.description ? `• Description: ${meetingData.description}\n` : ""
-}• Start Time: ${formatDateTime(meetingData.startTime)}
-• End Time: ${formatDateTime(meetingData.endTime)}
+}• Start Time: ${startTimeFormatted}
+• End Time: ${endTimeFormatted}
 • Google Meet Link: ${event.data.hangoutLink || "Will be shared shortly"}
 • Calendar Event: ${
         event.data.htmlLink ||
@@ -391,6 +460,8 @@ export async function rescheduleMeetingForCampaign(
       };
     }
 
+    const ownerTimezone = tokens.timezone;
+
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
       process.env.GOOGLE_CLIENT_SECRET
@@ -411,11 +482,11 @@ export async function rescheduleMeetingForCampaign(
       requestBody: {
         start: {
           dateTime: new Date(newStartTime).toISOString(),
-          timeZone: "Asia/Kolkata",
+          timeZone: ownerTimezone,
         },
         end: {
           dateTime: new Date(newEndTime).toISOString(),
-          timeZone: "Asia/Kolkata",
+          timeZone: ownerTimezone,
         },
       },
     });

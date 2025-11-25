@@ -12,16 +12,23 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import Image from "next/image";
 import { useUser } from "@/hooks/use-user";
-import EditProfileForm from "./EditProfileForm";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Settings } from "lucide-react";
 
 export default function UserDialog({ icon }: { icon?: boolean }) {
   const { user, loading } = useUser();
   const [open, setOpen] = useState(false);
+  const router = useRouter();
 
   if (loading || !user) {
     return null;
   }
+
+  const handleEditProfile = () => {
+    setOpen(false);
+    router.push("/settings");
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -78,15 +85,15 @@ export default function UserDialog({ icon }: { icon?: boolean }) {
 
         <Separator />
 
-        <div className="py-4">
-          <h3 className="text-sm font-medium mb-4">Edit Profile</h3>
-          <EditProfileForm
-            defaultValues={{
-              name: user.name || "",
-              timezone: user.timezone || "UTC",
-            }}
-            onSuccess={() => setOpen(false)}
-          />
+        <div className="py-4 space-y-3">
+          <Button
+            onClick={handleEditProfile}
+            variant="outline"
+            className="w-full justify-start"
+          >
+            <Settings className="h-4 w-4 mr-2" />
+            Edit Profile & Settings
+          </Button>
         </div>
 
         <Separator />

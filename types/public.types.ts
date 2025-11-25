@@ -21,6 +21,8 @@ export interface SessionContext {
   campaignName: string;
   campaignType: CampaignType;
   ownerId: string;
+  ownerTimezone: string; // Campaign owner's timezone (IANA format)
+  leadTimezone: string | null; // Lead/visitor's timezone (IANA format)
   aiInstructions: string;
   productDetails: string;
   customGreeting?: string | null;

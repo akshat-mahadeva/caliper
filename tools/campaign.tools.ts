@@ -14,18 +14,17 @@ export function createPublicCampaignTools(context: SessionContext) {
   return {
     // Tool 1: Check calendar availability
     checkAvailability: tool({
-      description:
-        "Check the campaign owner's calendar availability for a specific date range. Use IST timezone (Asia/Kolkata, UTC+05:30). Use this before suggesting meeting times.",
+      description: `Check the campaign owner's calendar availability for a specific date range. This checks working hours, busy periods, AND Google Calendar events. Owner is in ${context.ownerTimezone} timezone. Use ISO format with timezone offset. Returns available time slots considering all three sources.`,
       inputSchema: z.object({
         startDate: z
           .string()
           .describe(
-            "Start date/time in ISO format with IST timezone (e.g., 2024-01-15T10:00:00+05:30)"
+            `Start date/time in ISO format with owner's timezone offset (e.g., 2024-01-15T10:00:00+05:30 for ${context.ownerTimezone})`
           ),
         endDate: z
           .string()
           .describe(
-            "End date/time in ISO format with IST timezone (e.g., 2024-01-15T18:00:00+05:30)"
+            `End date/time in ISO format with owner's timezone offset (e.g., 2024-01-15T18:00:00+05:30 for ${context.ownerTimezone})`
           ),
       }),
       needsApproval: false,
@@ -47,19 +46,18 @@ export function createPublicCampaignTools(context: SessionContext) {
 
     // Tool 2: Book a meeting
     bookMeeting: tool({
-      description:
-        "Book a meeting on the owner's calendar. Use IST timezone (Asia/Kolkata, UTC+05:30). Only use this after confirming availability and getting attendee email.",
+      description: `Book a meeting on the owner's calendar. Owner is in ${context.ownerTimezone} timezone. Only use this after confirming availability and getting attendee email.`,
       inputSchema: z.object({
         title: z.string().describe("Meeting title/subject"),
         startTime: z
           .string()
           .describe(
-            "Meeting start time in ISO format with IST timezone (e.g., 2024-01-15T10:00:00+05:30)"
+            `Meeting start time in ISO format with owner's timezone offset (e.g., 2024-01-15T10:00:00+05:30 for ${context.ownerTimezone})`
           ),
         endTime: z
           .string()
           .describe(
-            "Meeting end time in ISO format with IST timezone (e.g., 2024-01-15T11:00:00+05:30)"
+            `Meeting end time in ISO format with owner's timezone offset (e.g., 2024-01-15T11:00:00+05:30 for ${context.ownerTimezone})`
           ),
         attendeeEmail: z.string().describe("Visitor's email address"),
         description: z
@@ -189,8 +187,7 @@ export function createPublicCampaignTools(context: SessionContext) {
 
     // Tool 6: Reschedule meeting
     rescheduleMeeting: tool({
-      description:
-        "Reschedule an existing meeting to a new time. Use IST timezone (Asia/Kolkata, UTC+05:30). Use this when visitor wants to change an existing meeting time.",
+      description: `Reschedule an existing meeting to a new time. Owner is in ${context.ownerTimezone} timezone. Use this when visitor wants to change an existing meeting time.`,
       inputSchema: z.object({
         googleEventId: z
           .string()
@@ -198,12 +195,12 @@ export function createPublicCampaignTools(context: SessionContext) {
         newStartTime: z
           .string()
           .describe(
-            "New meeting start time in ISO format with IST timezone (e.g., 2024-01-15T10:00:00+05:30)"
+            `New meeting start time in ISO format with owner's timezone offset (e.g., 2024-01-15T10:00:00+05:30 for ${context.ownerTimezone})`
           ),
         newEndTime: z
           .string()
           .describe(
-            "New meeting end time in ISO format with IST timezone (e.g., 2024-01-15T11:00:00+05:30)"
+            `New meeting end time in ISO format with owner's timezone offset (e.g., 2024-01-15T11:00:00+05:30 for ${context.ownerTimezone})`
           ),
       }),
       needsApproval: true,

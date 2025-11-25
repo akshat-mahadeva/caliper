@@ -19,6 +19,7 @@ import {
   HeadphonesIcon,
   Home,
   Plus,
+  Settings,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -43,6 +44,11 @@ const items = [
 ];
 
 const footerItems = [
+  {
+    title: "Settings",
+    url: "/settings",
+    icon: Settings,
+  },
   {
     title: "Connected Apps",
     url: "/connected-apps",

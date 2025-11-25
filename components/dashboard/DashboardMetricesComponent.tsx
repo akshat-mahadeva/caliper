@@ -61,7 +61,7 @@ const DashboardMetricesComponent = () => {
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">Key Metrics</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">Key Metrics</h2>
         <p className="text-sm text-muted-foreground">
           Your performance at a glance
         </p>

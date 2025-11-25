@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { PublicCampaignData } from "@/types/public.types";
@@ -48,8 +48,20 @@ interface PublicCampaignPageProps {
 
 export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
   const [input, setInput] = useState("");
+  const [leadTimezone, setLeadTimezone] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Detect visitor's timezone on mount
+  useEffect(() => {
+    try {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      setLeadTimezone(timezone);
+    } catch (error) {
+      console.error("Failed to detect timezone:", error);
+      setLeadTimezone(null);
+    }
+  }, []);
 
   // Initialize session ID
   const sessionId = useMemo(() => {
@@ -73,6 +85,7 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
       body: {
         publicId: campaign.publicId,
         sessionId,
+        leadTimezone, // Pass detected timezone to API
       },
     }),
   });

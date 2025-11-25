@@ -4,10 +4,17 @@ import { getCampaignByPublicId } from "@/actions/public.actions";
 import { prisma } from "@/lib/db";
 import { SessionContext } from "@/types/public.types";
 import { updateLeadPriorityScore } from "@/actions/public.actions";
+import { getTimezoneFromIP } from "@/lib/ip-timezone";
+import { headers } from "next/headers";
 
 export async function POST(request: Request) {
   try {
-    const { messages, publicId, sessionId } = await request.json();
+    const {
+      messages,
+      publicId,
+      sessionId,
+      leadTimezone: clientTimezone,
+    } = await request.json();
 
     if (!publicId || !sessionId) {
       return new Response(
@@ -28,12 +35,35 @@ export async function POST(request: Request) {
     // Get full campaign details including campaignId and ownerId
     const fullCampaign = await prisma.campaign.findUnique({
       where: { publicId },
+      include: {
+        user: {
+          select: { timezone: true },
+        },
+      },
     });
 
     if (!fullCampaign) {
       return new Response(JSON.stringify({ error: "Campaign not found" }), {
         status: 404,
       });
+    }
+
+    // Get owner's timezone (default to UTC if not set)
+    const ownerTimezone = fullCampaign.user?.timezone || "UTC";
+
+    // Determine lead timezone (client > IP fallback > null)
+    let leadTimezone = clientTimezone || null;
+    if (!leadTimezone) {
+      try {
+        const headersList = await headers();
+        const forwardedFor = headersList.get("x-forwarded-for");
+        const ip = forwardedFor?.split(",")[0]?.trim() || null;
+        if (ip) {
+          leadTimezone = await getTimezoneFromIP(ip);
+        }
+      } catch (error) {
+        console.error("Failed to detect timezone from IP:", error);
+      }
     }
 
     // Get or create session
@@ -49,9 +79,17 @@ export async function POST(request: Request) {
           id: sessionId,
           campaignId: fullCampaign.id,
           userAgent: request.headers.get("user-agent") || undefined,
+          timezone: leadTimezone,
         },
         include: { lead: true },
       });
+    } else if (leadTimezone && !session.timezone) {
+      // Update existing session with timezone if not already set
+      await prisma.session.update({
+        where: { id: sessionId },
+        data: { timezone: leadTimezone },
+      });
+      session.timezone = leadTimezone;
     }
 
     // Build session context
@@ -62,6 +100,8 @@ export async function POST(request: Request) {
       campaignName: campaign.name,
       campaignType: campaign.campaignType,
       ownerId: fullCampaign.ownerId,
+      ownerTimezone,
+      leadTimezone: session.timezone || leadTimezone,
       aiInstructions: campaign.aiInstructions,
       productDetails: campaign.productDetails,
       customGreeting: campaign.customGreeting,

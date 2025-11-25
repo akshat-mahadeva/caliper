@@ -6,25 +6,35 @@ import { groq } from "@ai-sdk/groq";
 
 // Generate dynamic system prompt based on campaign configuration
 export function generateSessionPrompt(context: SessionContext): string {
-  const { campaignType, customGreeting, productDetails, aiInstructions } =
-    context;
+  const {
+    campaignType,
+    customGreeting,
+    productDetails,
+    aiInstructions,
+    ownerTimezone,
+    leadTimezone,
+  } = context;
 
-  // Get current date and time in IST
+  // Get current date and time in owner's timezone
   const currentDate = new Date();
-  const istDate = new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
+  const ownerDate = new Intl.DateTimeFormat("en-US", {
+    timeZone: ownerTimezone,
     dateStyle: "full",
     timeStyle: "long",
   }).format(currentDate);
 
-  const systemContext = `IMPORTANT: Current date and time is ${istDate}. All times should be in IST (Asia/Kolkata timezone). When checking availability or booking meetings, use ISO format with timezone: YYYY-MM-DDTHH:mm:ss+05:30`;
+  // Build timezone context string
+  const timezoneContext =
+    leadTimezone && leadTimezone !== ownerTimezone
+      ? `IMPORTANT: Current date and time is ${ownerDate} (in your timezone: ${ownerTimezone}). The visitor is in ${leadTimezone} timezone. When suggesting meeting times, use your timezone (${ownerTimezone}) but be aware the visitor sees times differently. Use ISO format with timezone offset when booking: YYYY-MM-DDTHH:mm:ss+HH:MM`
+      : `IMPORTANT: Current date and time is ${ownerDate} (timezone: ${ownerTimezone}). When checking availability or booking meetings, use ISO format with timezone: YYYY-MM-DDTHH:mm:ss+HH:MM`;
 
   let basePrompt = "";
 
   // Campaign type-specific instructions
   switch (campaignType) {
     case "BOOK_MEETING":
-      basePrompt = `${systemContext}
+      basePrompt = `${timezoneContext}
 
 You are a helpful AI assistant for ${context.campaignName}. Your primary goal is to schedule a meeting with interested visitors.
 
@@ -45,7 +55,7 @@ Meeting booking process:
       break;
 
     case "GETTING_SIGNED_UP":
-      basePrompt = `${systemContext}
+      basePrompt = `${timezoneContext}
 
 You are a helpful AI assistant for ${context.campaignName}. Your primary goal is to help visitors sign up for our service/product.
 
@@ -65,7 +75,7 @@ Signup flow:
       break;
 
     case "PROMOTIONS":
-      basePrompt = `${systemContext}
+      basePrompt = `${timezoneContext}
 
 You are a helpful AI assistant for ${context.campaignName}. Your primary goal is to promote our current offers and convert visitors.
 
@@ -85,7 +95,7 @@ Promotion strategy:
       break;
 
     case "CONVERSION_SALES":
-      basePrompt = `${systemContext}
+      basePrompt = `${timezoneContext}
 
 You are a helpful AI sales assistant for ${context.campaignName}. Your primary goal is to convert visitors into customers.
 

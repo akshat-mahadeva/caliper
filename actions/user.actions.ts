@@ -13,6 +13,7 @@ import {
   updateTimezoneSchema,
   updateUserProfileSchema,
 } from "@/lib/validations";
+import { initializeDefaultWorkingHours } from "@/actions/availability.actions";
 
 // ============================================
 // TOKEN MANAGEMENT
@@ -198,6 +199,14 @@ export async function upsertUserFromGoogle(data: unknown) {
     ? new Date(Date.now() + expiresIn * 1000)
     : undefined;
 
+  // Check if user exists
+  const existingUser = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+
+  const isNewUser = !existingUser;
+
   const user = await prisma.user.upsert({
     where: { email },
     update: {
@@ -224,6 +233,19 @@ export async function upsertUserFromGoogle(data: unknown) {
       lastLoginAt: new Date(),
     },
   });
+
+  // Initialize default working hours for new users
+  if (isNewUser) {
+    try {
+      await initializeDefaultWorkingHours(user.id);
+      console.log(
+        `[USER] Initialized default working hours for new user: ${user.id}`
+      );
+    } catch (error) {
+      console.error("[USER] Failed to initialize working hours:", error);
+      // Don't fail the entire login if this fails
+    }
+  }
 
   return user;
 }
