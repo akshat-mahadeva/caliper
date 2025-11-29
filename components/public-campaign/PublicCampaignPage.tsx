@@ -41,6 +41,7 @@ import RescheduleMeetingToolInterface, {
   RescheduleMeetingToolPart,
 } from "./tools/RescheduleMeetingToolInterface";
 import Image from "next/image";
+import { ArrowRight } from "lucide-react";
 
 interface PublicCampaignPageProps {
   campaign: PublicCampaignData;
@@ -103,7 +104,7 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
           <ConversationContent className="flex-1 w-full flex flex-col ">
             {messages.length === 0 ? (
               <ConversationEmptyState>
-                <div className="max-w-2xl mx-auto space-y-6 text-center">
+                <div className="max-w-4xl w-full mx-auto space-y-6 text-center">
                   {/* Logo */}
                   {campaign.logoUrl && (
                     <div className="flex justify-center">
@@ -112,7 +113,7 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
                         alt={campaign.name}
                         width={120}
                         height={80}
-                        className="h-20 w-auto object-contain"
+                        className="h-20 w-auto object-cover rounded-2xl"
                       />
                     </div>
                   )}
@@ -120,13 +121,7 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
                   {/* Campaign Title */}
                   <div>
                     <h1 className="text-3xl font-bold mb-2">{campaign.name}</h1>
-                    <p className="text-sm text-muted-foreground">
-                      {campaign.campaignType.replace("_", " ")} Campaign
-                    </p>
-                  </div>
 
-                  {/* Greeting */}
-                  <div className="bg-muted/50 rounded-lg p-6">
                     <p className="text-base">
                       {campaign.customGreeting ||
                         "👋 Hi! I'm here to help you learn more about our products and schedule a meeting."}
@@ -135,30 +130,25 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
 
                   {/* Product Details */}
                   {campaign.productDetails && (
-                    <div className="text-left bg-background rounded-lg border p-4">
+                    <div className=" bg-background rounded-lg border p-4 text-center">
                       <h2 className="text-sm font-semibold mb-2">About Us</h2>
                       <p className="text-sm text-muted-foreground leading-relaxed">
                         {campaign.productDetails}
                       </p>
+
+                      {/* Product Link */}
+                      {campaign.productLink && (
+                        <a
+                          href={campaign.productLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex mt-5 items-center text-sm text-primary hover:underline font-medium"
+                        >
+                          Learn more <ArrowRight className="w-4 h-4 ml-1" />
+                        </a>
+                      )}
                     </div>
                   )}
-
-                  {/* Product Link */}
-                  {campaign.productLink && (
-                    <a
-                      href={campaign.productLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center text-sm text-primary hover:underline font-medium"
-                    >
-                      Learn more about our product →
-                    </a>
-                  )}
-
-                  {/* Start Prompt */}
-                  <p className="text-sm text-muted-foreground pt-4">
-                    Type a message below to get started 💬
-                  </p>
                 </div>
               </ConversationEmptyState>
             ) : (
