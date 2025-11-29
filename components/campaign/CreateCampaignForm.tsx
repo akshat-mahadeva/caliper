@@ -68,7 +68,7 @@ const stepSchema = z.object({
     .url("Must be a valid URL")
     .optional()
     .or(z.literal("")),
-  logoUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  logoUrl: z.string().url("Logo is required for branding").min(1, "Please upload a logo"),
 });
 
 type FormValues = z.infer<typeof stepSchema>;
@@ -117,6 +117,7 @@ export default function CreateCampaignForm({
       poolSize: 0,
       customGreeting: "",
       productLink: "",
+      logoUrl: "",
     },
   });
 
@@ -467,7 +468,7 @@ export default function CreateCampaignForm({
                     name="logoUrl"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Campaign Logo (Optional)</FormLabel>
+                        <FormLabel>Campaign Logo *</FormLabel>
                         <FormControl>
                           <LogoUploader
                             value={field.value}
