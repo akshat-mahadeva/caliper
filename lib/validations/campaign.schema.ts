@@ -36,7 +36,10 @@ export const createCampaignSchema = z.object({
     .regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/, "Invalid hex color")
     .optional()
     .or(z.literal("")),
-  logoUrl: z.string().url("Logo is required for branding").min(1, "Logo is required"),
+  logoUrl: z
+    .string()
+    .url("Logo is required for branding")
+    .min(1, "Logo is required"),
 });
 
 // Update Campaign Schema (all fields optional)

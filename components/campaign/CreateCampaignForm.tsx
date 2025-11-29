@@ -68,7 +68,10 @@ const stepSchema = z.object({
     .url("Must be a valid URL")
     .optional()
     .or(z.literal("")),
-  logoUrl: z.string().url("Logo is required for branding").min(1, "Please upload a logo"),
+  logoUrl: z
+    .string()
+    .url("Logo is required for branding")
+    .min(1, "Please upload a logo"),
 });
 
 type FormValues = z.infer<typeof stepSchema>;
