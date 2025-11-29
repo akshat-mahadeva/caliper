@@ -37,6 +37,13 @@ import {
   CheckIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const stepSchema = z.object({
   campaignType: z.enum([
@@ -319,19 +326,27 @@ export default function CreateCampaignForm({
                     name="endDay"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Campaign Duration (Days)</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            placeholder="7"
-                            min={1}
-                            max={30}
-                            {...field}
-                            onChange={(e) => field.onChange(e.target.value)}
-                          />
-                        </FormControl>
+                        <FormLabel>Session Duration</FormLabel>
+                        <Select
+                          onValueChange={(value) =>
+                            field.onChange(Number(value))
+                          }
+                          defaultValue={field.value?.toString()}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select duration" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="3">3 days</SelectItem>
+                            <SelectItem value="7">7 days</SelectItem>
+                            <SelectItem value="30">30 days</SelectItem>
+                            <SelectItem value="9999">Forever</SelectItem>
+                          </SelectContent>
+                        </Select>
                         <FormDescription>
-                          How many days should this campaign run? (1-30 days)
+                          How long should sessions remain active?
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -481,7 +496,9 @@ export default function CreateCampaignForm({
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Duration:</span>
                         <span className="font-medium">
-                          {methods.watch("endDay") || 0} days
+                          {methods.watch("endDay") === 9999
+                            ? "Forever"
+                            : `${methods.watch("endDay") || 0} days`}
                         </span>
                       </div>
                       <div className="flex justify-between">

@@ -24,6 +24,11 @@ import { useCampaigns } from "@/hooks/use-campaign";
 import { useUser } from "@/hooks/use-user";
 import CreateCampaignForm from "./CreateCampaignForm";
 import { toast } from "sonner";
+import {
+  getEffectiveCampaignStatus,
+  formatCampaignStatus,
+  getCampaignStatusVariant,
+} from "@/lib/campaign-status";
 
 export default function ListCampaignsComponent() {
   const router = useRouter();
@@ -67,25 +72,33 @@ export default function ListCampaignsComponent() {
     },
     {
       key: "endDay",
-      header: "Duration",
-      render: (value: unknown): React.ReactNode =>
-        `${value} day${typeof value === "number" && value !== 1 ? "s" : ""}`,
+      header: "Session Duration",
+      render: (value: unknown): React.ReactNode => {
+        const days = typeof value === "number" ? value : 0;
+        return days === 9999
+          ? "Forever"
+          : `${days} day${days !== 1 ? "s" : ""}`;
+      },
     },
     {
       key: "status",
       header: "Status",
-      render: (value: unknown): React.ReactNode => {
-        let variant: "default" | "secondary" | "outline" = "default";
-        if (value === "active") variant = "default";
-        if (value === "paused") variant = "secondary";
-        if (value === "completed") variant = "outline";
-        return (
-          <Badge variant={variant}>
-            {typeof value === "string"
-              ? value.charAt(0).toUpperCase() + value.slice(1)
-              : String(value)}
-          </Badge>
-        );
+      render: (value: unknown, row: unknown): React.ReactNode => {
+        const campaign = row as {
+          status: string;
+          endDay: number;
+          createdAt: string;
+        };
+        const effectiveStatus = getEffectiveCampaignStatus({
+          status: campaign.status,
+          endDay: campaign.endDay,
+          createdAt: campaign.createdAt,
+        });
+
+        const variant = getCampaignStatusVariant(effectiveStatus);
+        const label = formatCampaignStatus(effectiveStatus);
+
+        return <Badge variant={variant}>{label}</Badge>;
       },
     },
     {

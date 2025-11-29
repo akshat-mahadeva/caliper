@@ -9,7 +9,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import type { Campaign } from "@/types/campaign.type";
+import {
+  getEffectiveCampaignStatus,
+  formatCampaignStatus,
+  getCampaignStatusVariant,
+} from "@/lib/campaign-status";
 
 interface SingleCampaignLeadsProps {
   campaign: Campaign;
@@ -27,7 +33,21 @@ export default function SingleCampaignLeads({
       <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <Label className="text-sm text-muted-foreground">Duration</Label>
-          <p className="text-sm font-medium">{campaign.endDay} days</p>
+          <p className="text-sm font-medium">
+            {campaign.endDay === 9999 ? "Forever" : `${campaign.endDay} days`}
+          </p>
+        </div>
+        <div>
+          <Label className="text-sm text-muted-foreground">Status</Label>
+          <div className="mt-1">
+            <Badge
+              variant={getCampaignStatusVariant(
+                getEffectiveCampaignStatus(campaign)
+              )}
+            >
+              {formatCampaignStatus(getEffectiveCampaignStatus(campaign))}
+            </Badge>
+          </div>
         </div>
         <div>
           <Label className="text-sm text-muted-foreground">Pool Size</Label>

@@ -7,6 +7,7 @@ import { updateLeadPriorityScore } from "@/actions/public.actions";
 import { getTimezoneFromIP } from "@/lib/ip-timezone";
 import { headers } from "next/headers";
 import { calculateLeadPriority } from "@/lib/lead-scoring";
+import { getEffectiveCampaignStatus } from "@/lib/campaign-status";
 
 export async function POST(request: Request) {
   try {
@@ -72,6 +73,43 @@ export async function POST(request: Request) {
       where: { id: sessionId },
       include: { lead: true },
     });
+
+    // Check if session has expired based on campaign endDay
+    if (session && fullCampaign.endDay !== 9999) {
+      const sessionAge = Date.now() - new Date(session.createdAt).getTime();
+      const sessionAgeDays = sessionAge / (1000 * 60 * 60 * 24);
+
+      if (sessionAgeDays > fullCampaign.endDay) {
+        return new Response(
+          JSON.stringify({
+            error: "Session expired",
+            message: `This campaign's sessions expire after ${fullCampaign.endDay} days. Please start a new conversation.`,
+          }),
+          { status: 410 }
+        );
+      }
+    }
+
+    // Check campaign status
+    const effectiveStatus = getEffectiveCampaignStatus({
+      status: fullCampaign.status,
+      endDay: fullCampaign.endDay,
+      createdAt: fullCampaign.createdAt,
+    });
+
+    if (
+      effectiveStatus === "closed" ||
+      effectiveStatus === "paused" ||
+      effectiveStatus === "completed"
+    ) {
+      return new Response(
+        JSON.stringify({
+          error: "Campaign not available",
+          message: `This campaign is currently ${effectiveStatus}.`,
+        }),
+        { status: 403 }
+      );
+    }
 
     if (!session) {
       // Create new session if doesn't exist
