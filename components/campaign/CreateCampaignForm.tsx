@@ -44,6 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { LogoUploader } from "./LogoUploader";
 
 const stepSchema = z.object({
   campaignType: z.enum([
@@ -67,6 +68,7 @@ const stepSchema = z.object({
     .url("Must be a valid URL")
     .optional()
     .or(z.literal("")),
+  logoUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
 });
 
 type FormValues = z.infer<typeof stepSchema>;
@@ -142,6 +144,7 @@ export default function CreateCampaignForm({
         campaignType: values.campaignType,
         customGreeting: values.customGreeting,
         productLink: values.productLink,
+        logoUrl: values.logoUrl,
       });
       toast.success("Campaign created successfully!");
       // Wait briefly for query invalidation and toast to render
@@ -174,7 +177,8 @@ export default function CreateCampaignForm({
     { number: 1, label: "Type" },
     { number: 2, label: "Details" },
     { number: 3, label: "Content" },
-    { number: 4, label: "Setup" },
+    { number: 4, label: "Branding" },
+    { number: 5, label: "Setup" },
   ];
 
   return (
@@ -445,8 +449,44 @@ export default function CreateCampaignForm({
                 </div>
               )}
 
-              {/* Step 4: Pool Setup */}
+              {/* Step 4: Branding */}
               {step === 4 && (
+                <div className="space-y-5">
+                  <div className="text-center mb-6">
+                    <h3 className="text-lg font-semibold mb-2">
+                      Brand Your Campaign
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      Add a logo to make your campaign page more recognizable
+                      and professional
+                    </p>
+                  </div>
+
+                  <FormField
+                    control={methods.control}
+                    name="logoUrl"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Campaign Logo (Optional)</FormLabel>
+                        <FormControl>
+                          <LogoUploader
+                            value={field.value}
+                            onChange={field.onChange}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Upload a logo to brand your campaign page
+                          (auto-uploads on selection)
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              )}
+
+              {/* Step 5: Pool Setup */}
+              {step === 5 && (
                 <div className="space-y-6">
                   <FormField
                     control={methods.control}
@@ -530,7 +570,7 @@ export default function CreateCampaignForm({
               </div>
 
               <div className="space-x-2">
-                {step < 4 && (
+                {step < 5 && (
                   <Button
                     onClick={async () => {
                       const fieldsForStep: Record<
@@ -544,10 +584,11 @@ export default function CreateCampaignForm({
                           "productDetails",
                           "aiInstructions",
                         ],
-                        4: ["poolSize"],
+                        4: ["logoUrl"],
+                        5: ["poolSize"],
                       };
                       const ok = await methods.trigger(fieldsForStep[step]);
-                      if (ok) setStep((s) => Math.min(4, s + 1));
+                      if (ok) setStep((s) => Math.min(5, s + 1));
                     }}
                     type="button"
                   >
@@ -555,7 +596,7 @@ export default function CreateCampaignForm({
                   </Button>
                 )}
 
-                {step === 4 && (
+                {step === 5 && (
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"

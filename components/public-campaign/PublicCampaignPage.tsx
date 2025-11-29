@@ -97,60 +97,67 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
 
   return (
     <div className="flex h-dvh">
-      {/* Left Sidebar - Company Info */}
-      <div className="w-80 hidden lg:flex flex-col border-r bg-muted/20 p-6">
-        <div className="space-y-6">
-          {campaign.logoUrl && (
-            <div className="flex justify-center">
-              <Image
-                src={campaign.logoUrl}
-                alt={campaign.name}
-                width={100}
-                height={64}
-                className="h-16 w-auto object-contain"
-              />
-            </div>
-          )}
-          <div>
-            <h1 className="text-2xl font-bold">{campaign.name}</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {campaign.campaignType} Campaign
-            </p>
-          </div>
-          {campaign.productDetails && (
-            <div>
-              <h2 className="text-sm font-semibold mb-2">About</h2>
-              <p className="text-sm text-muted-foreground">
-                {campaign.productDetails}
-              </p>
-            </div>
-          )}
-          {campaign.productLink && (
-            <a
-              href={campaign.productLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block text-sm text-primary hover:underline"
-            >
-              Learn more about our product →
-            </a>
-          )}
-        </div>
-      </div>
-
-      {/* Right Side - Chat Interface */}
+      {/* Main Chat Interface - Full Width */}
       <div className="flex-1 flex flex-col gap-5 overflow-hidden p-5">
         <Conversation className="flex-1 gap-5 pt-5 max-w-4xl mx-auto w-full flex flex-col">
           <ConversationContent className="flex-1 w-full flex flex-col ">
             {messages.length === 0 ? (
               <ConversationEmptyState>
-                <div className="text-center space-y-2">
-                  <h3 className="text-lg font-semibold">
-                    Welcome to {campaign.name}!
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {campaign.customGreeting ||
-                      "I'm here to help you learn more about our products and schedule a meeting."}
+                <div className="max-w-2xl mx-auto space-y-6 text-center">
+                  {/* Logo */}
+                  {campaign.logoUrl && (
+                    <div className="flex justify-center">
+                      <Image
+                        src={campaign.logoUrl}
+                        alt={campaign.name}
+                        width={120}
+                        height={80}
+                        className="h-20 w-auto object-contain"
+                      />
+                    </div>
+                  )}
+
+                  {/* Campaign Title */}
+                  <div>
+                    <h1 className="text-3xl font-bold mb-2">{campaign.name}</h1>
+                    <p className="text-sm text-muted-foreground">
+                      {campaign.campaignType.replace("_", " ")} Campaign
+                    </p>
+                  </div>
+
+                  {/* Greeting */}
+                  <div className="bg-muted/50 rounded-lg p-6">
+                    <p className="text-base">
+                      {campaign.customGreeting ||
+                        "👋 Hi! I'm here to help you learn more about our products and schedule a meeting."}
+                    </p>
+                  </div>
+
+                  {/* Product Details */}
+                  {campaign.productDetails && (
+                    <div className="text-left bg-background rounded-lg border p-4">
+                      <h2 className="text-sm font-semibold mb-2">About Us</h2>
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        {campaign.productDetails}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Product Link */}
+                  {campaign.productLink && (
+                    <a
+                      href={campaign.productLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center text-sm text-primary hover:underline font-medium"
+                    >
+                      Learn more about our product →
+                    </a>
+                  )}
+
+                  {/* Start Prompt */}
+                  <p className="text-sm text-muted-foreground pt-4">
+                    Type a message below to get started 💬
                   </p>
                 </div>
               </ConversationEmptyState>

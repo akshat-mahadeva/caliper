@@ -13,6 +13,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Copy, Target } from "lucide-react";
+import Image from "next/image";
 import {
   Empty,
   EmptyDescription,
@@ -54,6 +55,22 @@ export default function ListCampaignsComponent() {
 
   // Define columns for the DataTable
   const campaignColumns = [
+    {
+      key: "logoUrl",
+      header: "",
+      render: (value: unknown): React.ReactNode => {
+        const logoUrl = typeof value === "string" ? value : null;
+        return logoUrl ? (
+          <div className="w-10 h-10 relative rounded overflow-hidden">
+            <Image src={logoUrl} alt="Logo" fill className="object-contain" />
+          </div>
+        ) : (
+          <div className="w-10 h-10 rounded bg-muted flex items-center justify-center text-muted-foreground text-xs font-medium">
+            <Target className="h-4 w-4" />
+          </div>
+        );
+      },
+    },
     { key: "name", header: "Campaign Name" },
     {
       key: "campaignType",

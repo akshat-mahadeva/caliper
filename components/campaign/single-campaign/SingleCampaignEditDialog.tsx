@@ -25,6 +25,7 @@ import { Pencil } from "lucide-react";
 import { useUpdateCampaign } from "@/hooks/use-campaign";
 import { toast } from "sonner";
 import type { Campaign } from "@/types/campaign.type";
+import { LogoUploader } from "../LogoUploader";
 
 interface SingleCampaignEditDialogProps {
   campaign: Campaign;
@@ -43,6 +44,7 @@ export default function SingleCampaignEditDialog({
     customGreeting: campaign.customGreeting || "",
     productDetails: campaign.productDetails || "",
     aiInstructions: campaign.aiInstructions || "",
+    logoUrl: campaign.logoUrl || "",
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -130,6 +132,16 @@ export default function SingleCampaignEditDialog({
               }
               placeholder="Hi! Welcome to our campaign..."
               rows={3}
+            />
+          </div>
+
+          <div>
+            <Label>Campaign Logo</Label>
+            <LogoUploader
+              value={formData.logoUrl}
+              onChange={(url) =>
+                setFormData({ ...formData, logoUrl: url || "" })
+              }
             />
           </div>
 

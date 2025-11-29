@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "avatars.githubusercontent.com", // optional if you might use GitHub login later
       },
+      {
+        protocol: "https",
+        hostname: "*.public.blob.vercel-storage.com", // Vercel Blob storage
+      },
     ],
   },
   outputFileTracingIncludes: {
