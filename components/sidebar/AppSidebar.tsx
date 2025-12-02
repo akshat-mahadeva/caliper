@@ -70,7 +70,7 @@ export default function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader>
-        <h1 className=" font-bold text-xl">Caliper AI</h1>
+        <h1 className=" font-bold text-xl">RisinLoop AI</h1>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

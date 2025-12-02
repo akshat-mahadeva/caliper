@@ -23,6 +23,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Caliper AI",
   description: "Your AI-powered productivity assistant.",
+  icons: {
+    icon: "/logos/risignloop_logo.svg",
+  },
 };
 
 export default function RootLayout({
