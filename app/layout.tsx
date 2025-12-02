@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   title: "RisinLoop AI",
   description: "Your AI-powered lead qualification assistant.",
   icons: {
-    icon: "/logos/risignloop_logo.svg",
+    icon: "/logos/risinloop_logo.svg",
   },
 };
 
