@@ -301,11 +301,15 @@ export async function checkOwnerAvailability(
         : undefined
     );
 
+    // Determine if time slot is available based on slots array
+    const isAvailable = slots.length > 0;
+    
     return {
       success: true,
       message: "Availability checked",
       data: {
         slots,
+        available: isAvailable,
         workingHours,
         busyPeriods,
         calendarEvents,
@@ -693,62 +697,7 @@ export async function captureLeadForSession(
         },
       });
 
-      // Send email notification to campaign owner if new contact info was added
-      const hasNewInfo =
-        (validated.email && !existingSession.lead.email) ||
-        (validated.phone && !existingSession.lead.phone) ||
-        (validated.name && !existingSession.lead.name);
-
-      if (hasNewInfo) {
-        try {
-          const campaign = await prisma.campaign.findUnique({
-            where: { id: validated.campaignId },
-            select: {
-              name: true,
-              publicId: true,
-              ownerId: true,
-            },
-          });
-
-          if (campaign) {
-            const owner = await prisma.user.findUnique({
-              where: { id: campaign.ownerId },
-              select: { email: true },
-            });
-
-            if (owner?.email) {
-              const emailData: LeadCapturedEmailData = {
-                campaignName: campaign.name,
-                leadName: updatedLead.name || null,
-                leadEmail: updatedLead.email || null,
-                leadPhone: updatedLead.phone || null,
-                campaignPublicId: campaign.publicId,
-                priorityScore: updatedLead.priorityScore,
-              };
-
-              const html = generateLeadCapturedEmailTemplate(emailData);
-              const result = await sendEmailToOwner({
-                to: owner.email,
-                subject: `Lead Updated: ${campaign.name}`,
-                html,
-              });
-
-              if (!result.success) {
-                console.error(
-                  "Failed to send lead updated email notification:",
-                  result.error
-                );
-              }
-            }
-          }
-        } catch (emailError) {
-          console.error(
-            "Error sending lead updated email notification:",
-            emailError
-          );
-          // Don't fail the whole operation if email fails
-        }
-      }
+      // Email notifications removed - only send emails for meeting bookings
 
       return {
         success: true,
@@ -757,25 +706,72 @@ export async function captureLeadForSession(
       };
     }
 
-    // Create new lead with initial priority score of 50
-    const lead = await prisma.lead.create({
-      data: {
-        campaignId: validated.campaignId,
-        name: validated.name,
-        email: validated.email,
-        phone: validated.phone,
-        priorityScore: 50,
-        status: "new",
-      },
-    });
+    // Check for existing lead with same email in this campaign to prevent duplicates
+    let lead;
+    if (validated.email) {
+      const existingLead = await prisma.lead.findFirst({
+        where: {
+          campaignId: validated.campaignId,
+          email: validated.email,
+        },
+      });
 
-    // Link lead to session
-    await prisma.session.update({
-      where: { id: validated.sessionId },
-      data: { leadId: lead.id },
-    });
+      if (existingLead) {
+        // Update existing lead instead of creating duplicate
+        lead = await prisma.lead.update({
+          where: { id: existingLead.id },
+          data: {
+            name: validated.name || existingLead.name,
+            phone: validated.phone || existingLead.phone,
+            // Update priority score if needed
+          },
+        });
 
-    // Get campaign details for email and AI ranking
+        // Link existing lead to this session if not already linked
+        await prisma.session.update({
+          where: { id: validated.sessionId },
+          data: { leadId: lead.id },
+        });
+      } else {
+        // Create new lead with initial priority score of 50
+        lead = await prisma.lead.create({
+          data: {
+            campaignId: validated.campaignId,
+            name: validated.name,
+            email: validated.email,
+            phone: validated.phone,
+            priorityScore: 50,
+            status: "new",
+          },
+        });
+
+        // Link lead to session
+        await prisma.session.update({
+          where: { id: validated.sessionId },
+          data: { leadId: lead.id },
+        });
+      }
+    } else {
+      // No email provided, create new lead
+      lead = await prisma.lead.create({
+        data: {
+          campaignId: validated.campaignId,
+          name: validated.name,
+          email: validated.email,
+          phone: validated.phone,
+          priorityScore: 50,
+          status: "new",
+        },
+      });
+
+      // Link lead to session
+      await prisma.session.update({
+        where: { id: validated.sessionId },
+        data: { leadId: lead.id },
+      });
+    }
+
+    // Get campaign details for AI ranking (email notifications removed)
     const campaign = await prisma.campaign.findUnique({
       where: { id: validated.campaignId },
       select: {
@@ -786,44 +782,6 @@ export async function captureLeadForSession(
         productDetails: true,
       },
     });
-
-    // Send email notification to campaign owner
-    if (campaign) {
-      try {
-        const owner = await prisma.user.findUnique({
-          where: { id: campaign.ownerId },
-          select: { email: true },
-        });
-
-        if (owner?.email) {
-          const emailData: LeadCapturedEmailData = {
-            campaignName: campaign.name,
-            leadName: validated.name || null,
-            leadEmail: validated.email || null,
-            leadPhone: validated.phone || null,
-            campaignPublicId: campaign.publicId,
-            priorityScore: lead.priorityScore,
-          };
-
-          const html = generateLeadCapturedEmailTemplate(emailData);
-          const result = await sendEmailToOwner({
-            to: owner.email,
-            subject: `New Lead Captured: ${campaign.name}`,
-            html,
-          });
-
-          if (!result.success) {
-            console.error(
-              "Failed to send lead captured email notification:",
-              result.error
-            );
-          }
-        }
-      } catch (emailError) {
-        console.error("Error sending lead captured email notification:", emailError);
-        // Don't fail the whole operation if email fails
-      }
-    }
 
     // AI-based priority ranking: Compare with previous leads
     try {

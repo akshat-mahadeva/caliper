@@ -1,10 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, UIMessage } from "ai";
 import { PublicCampaignData } from "@/types/public.types";
 import { v4 as uuidv4 } from "uuid";
+import { getSessionId, setSessionId } from "@/lib/cookies";
+import { detectDeviceType } from "@/lib/device-detection";
+import { Button } from "@/components/ui/button";
+import { MessageSquarePlus } from "lucide-react";
 import {
   Conversation,
   ConversationContent,
@@ -22,6 +26,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { LoaderOne } from "@/components/ui/loader";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
+import { toast } from "sonner";
 import CheckAvailabilityToolInterface, {
   CheckAvailabilityToolPart,
 } from "./tools/CheckAvailabilityToolInterface";
@@ -45,10 +50,17 @@ import { ArrowRight } from "lucide-react";
 
 interface PublicCampaignPageProps {
   campaign: PublicCampaignData;
+  initialMessages?: UIMessage[];
 }
 
-export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
+export function PublicCampaignPage({
+  campaign,
+  initialMessages = [],
+}: PublicCampaignPageProps) {
   const [input, setInput] = useState("");
+  const [sessionId, setSessionIdState] = useState<string>("");
+  const [isReady, setIsReady] = useState(false);
+  const [loadedSessionId, setLoadedSessionId] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -62,35 +74,150 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
     }
   }, []);
 
-  // Initialize session ID
-  const sessionId = useMemo(() => {
-    if (typeof window === "undefined") return "";
-
-    let sid = localStorage.getItem(`session-${campaign.publicId}`);
-    if (!sid) {
-      sid = uuidv4();
-      localStorage.setItem(`session-${campaign.publicId}`, sid);
+  // Detect device type on mount
+  const deviceType = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      return detectDeviceType();
+    } catch (error) {
+      console.error("Failed to detect device type:", error);
+      return null;
     }
-    return sid;
+  }, []);
+
+  // Initialize session ID from cookie (client-side only, works in incognito mode)
+  useEffect(() => {
+    // Client-side only - never runs during SSR
+    if (typeof window === "undefined") {
+      // During SSR, set a temporary sessionId to prevent errors
+      setSessionIdState("");
+      return;
+    }
+
+    try {
+      // Get or create sessionId from cookie
+      let sid = getSessionId(campaign.publicId);
+      if (!sid) {
+        // New visitor - create sessionId and store in cookie
+        sid = uuidv4();
+        setSessionId(campaign.publicId, sid);
+      }
+
+      setSessionIdState(sid);
+      setIsReady(true);
+    } catch (error) {
+      console.error("Error initializing session:", error);
+      // Fallback: create a new sessionId even if cookie read fails
+      const sid = uuidv4();
+      setSessionId(campaign.publicId, sid);
+      setSessionIdState(sid);
+      setIsReady(true);
+    }
   }, [campaign.publicId]);
 
-  const { messages, sendMessage, status, addToolApprovalResponse } = useChat({
+  // Handle new chat - generate new sessionId and reset
+  const handleNewChat = () => {
+    if (typeof window === "undefined") return;
+
+    // Clear current messages first
+    setMessages([]);
+
+    // Generate new sessionId
+    const newSessionId = uuidv4();
+
+    // Update cookie with new sessionId
+    setSessionId(campaign.publicId, newSessionId);
+
+    // Reset state
+    setSessionIdState(newSessionId);
+    setLoadedSessionId(null); // Clear loaded session reference
+    setIsReady(false);
+
+    // Re-initialize useChat with new sessionId
+    // This will trigger useEffect to set isReady back to true
+    setTimeout(() => {
+      setIsReady(true);
+    }, 0);
+  };
+
+  // Only initialize useChat when ready and sessionId exists
+  // Messages will be loaded server-side when user sends first message after refresh
+  // The server loads previous messages and includes them in the response
+  const {
+    messages,
+    sendMessage,
+    status,
+    addToolApprovalResponse,
+    setMessages,
+  } = useChat({
+    id: isReady && sessionId ? sessionId : undefined,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     transport: new DefaultChatTransport({
       api: "/api/session-agent",
       headers: {
         "Content-Type": "application/json",
       },
-      body: {
+      body: () => ({
+        // Use function to get latest values at request time
         publicId: campaign.publicId,
-        sessionId,
-        leadTimezone, // Pass detected timezone to API
-      },
+        sessionId: sessionId || "",
+        leadTimezone: leadTimezone || null,
+        deviceType: deviceType || null,
+      }),
     }),
+    onError: (error) => {
+      console.error("Chat error:", error);
+
+      // Check if it's a token limit error
+      if (error.message?.includes("token_limit") || error.message?.includes("too large")) {
+        toast.error("Conversation too long", {
+          description: "The conversation has become too long. Please start a new chat to continue.",
+          duration: 5000,
+        });
+
+        // Add error message to chat
+        const errorMessage: UIMessage = {
+          id: `error-${Date.now()}`,
+          role: "assistant",
+          parts: [
+            {
+              type: "text",
+              text: "I apologize, but our conversation has become too long for me to process. Please click 'New Chat' to start a fresh conversation.",
+            },
+          ],
+        };
+        setMessages((prev) => [...prev, errorMessage]);
+      } else {
+        toast.error("Error", {
+          description: "An error occurred. Please try again.",
+          duration: 3000,
+        });
+      }
+    },
   });
 
+  // Update loadedSessionId when initialMessages are loaded for a sessionId
+  useEffect(() => {
+    if (sessionId && initialMessages.length > 0 && loadedSessionId !== sessionId) {
+      setLoadedSessionId(sessionId);
+    }
+  }, [sessionId, initialMessages.length, loadedSessionId]);
+
+  // Set initial messages only if sessionId matches the one used to load them
+  useEffect(() => {
+    if (
+      isReady &&
+      sessionId &&
+      initialMessages.length > 0 &&
+      loadedSessionId === sessionId &&
+      messages.length === 0
+    ) {
+      setMessages(initialMessages);
+    }
+  }, [isReady, sessionId, initialMessages, messages.length, setMessages, loadedSessionId]);
+
   const handleSubmit = () => {
-    if (input.trim() && sessionId) {
+    if (input.trim() && isReady && sessionId) {
       sendMessage({ text: input });
       setInput("");
     }
@@ -101,6 +228,20 @@ export function PublicCampaignPage({ campaign }: PublicCampaignPageProps) {
       {/* Main Chat Interface - Full Width */}
       <div className="flex-1 flex flex-col gap-5 overflow-hidden p-5">
         <Conversation className="flex-1 gap-5 pt-5 max-w-4xl mx-auto w-full flex flex-col">
+          {/* New Chat Button - Show when there are messages */}
+          {messages.length > 0 && (
+            <div className="flex justify-end mb-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleNewChat}
+                className="gap-2"
+              >
+                <MessageSquarePlus className="w-4 h-4" />
+                New Chat
+              </Button>
+            </div>
+          )}
           <ConversationContent className="flex-1 w-full flex flex-col ">
             {messages.length === 0 ? (
               <ConversationEmptyState>

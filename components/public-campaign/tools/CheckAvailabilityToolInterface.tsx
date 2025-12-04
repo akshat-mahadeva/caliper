@@ -17,8 +17,9 @@ type CheckAvailabilityOutput = {
   success: boolean;
   message: string;
   data?: {
-    busySlots: unknown[];
-    available: boolean;
+    slots?: unknown[];
+    available?: boolean;
+    busySlots?: unknown[];
   };
 };
 
@@ -62,7 +63,7 @@ const CheckAvailabilityToolInterface = ({
                   </div>
                 )}
                 {part.output.success ? (
-                  <div className="text-green-600">
+                  <div className={part.output.data?.available ? "text-green-600" : "text-orange-600"}>
                     ✓ {part.output.data?.available ? "Available" : "Busy"}
                   </div>
                 ) : (

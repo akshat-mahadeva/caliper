@@ -115,3 +115,33 @@ export async function getRecentCampaignConversations(
   }
 }
 
+/**
+ * Get the most recent conversation messages for a session
+ * Returns messages in ConversationMessage format
+ */
+export async function getConversationMessagesBySession(sessionId: string) {
+  try {
+    const conversation = await prisma.conversation.findFirst({
+      where: { sessionId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        messages: true,
+      },
+    });
+
+    if (!conversation) {
+      return [];
+    }
+
+    return conversation.messages as unknown as ConversationMessage[];
+  } catch (error) {
+    // Handle case where Conversation table doesn't exist yet
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021") {
+      console.warn("Conversation table does not exist yet. Run migrations.");
+      return [];
+    }
+    console.error("Error fetching conversation messages:", error);
+    return [];
+  }
+}
+

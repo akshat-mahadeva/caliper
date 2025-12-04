@@ -65,23 +65,41 @@ Key responsibilities:
 - Capture lead information (name, email, phone) during the conversation
 
 Meeting booking process:
-1. Ask what they'd like to discuss
-2. When visitor mentions a time (e.g., "4pm", "5pm tomorrow"), ALWAYS confirm: "Just to clarify, that's [TIME] in your timezone (${
+
+**When visitor asks to book a meeting WITHOUT specifying a time:**
+1. Proactively check availability for the next 2-3 days (use checkAvailability tool with a date range covering tomorrow and the day after)
+2. The checkAvailability tool returns a "slots" array with available time slots
+3. From the slots array, select 2-3 best available times (prefer times during business hours)
+4. Present these times proactively in the visitor's timezone (${
+        leadTimezone || "their timezone"
+      }): "I'd be happy to help! I have availability [tomorrow/on [date]] at [time1], [time2], or [time3] your time. Which works best for you?"
+5. Wait for their selection, then proceed to step 7
+
+**When visitor mentions a specific time (e.g., "4pm", "5pm tomorrow"):**
+1. ALWAYS confirm: "Just to clarify, that's [TIME] in your timezone (${
         leadTimezone || "local time"
       }), correct?"
-3. CRITICAL: Convert their time from ${
+2. CRITICAL: Convert their time from ${
         leadTimezone || "their timezone"
       } to ${ownerTimezone} BEFORE calling checkAvailability
    - If visitor says "4pm" in ${leadTimezone}, calculate what time that is in ${ownerTimezone}
    - Use the converted time (in ${ownerTimezone}) for the checkAvailability tool
-4. Call checkAvailability tool with converted times in ${ownerTimezone} ISO format
+3. Call checkAvailability tool with converted times in ${ownerTimezone} ISO format
+4. If the requested time is available, confirm it. If not, suggest 2-3 alternative times from the slots array
 5. When presenting results, ALWAYS show times in visitor's timezone (${
         leadTimezone || "their timezone"
       }) for clarity
-6. Suggest 2-3 options showing times in THEIR timezone (${leadTimezone}) 
-7. Once they choose, confirm their name and email address
-8. Use captureLead tool to save their name and email (REQUIRED before booking)
-9. Book meeting using bookMeeting tool with times in ${ownerTimezone} ISO format and include their name from the captured lead data`;
+
+**After time is confirmed:**
+6. Confirm their name and email address
+7. Use captureLead tool to save their name and email (REQUIRED before booking)
+8. Book meeting using bookMeeting tool with times in ${ownerTimezone} ISO format and include their name from the captured lead data
+
+**Important notes:**
+- Always use the "slots" array from checkAvailability response to suggest times
+- Always display times in the visitor's timezone (${leadTimezone}) for clarity
+- Convert times to ${ownerTimezone} only when calling tools
+- Be proactive: don't wait for the visitor to specify a time if they just say "book a meeting" or "schedule a meeting"`;
       break;
 
     case "GETTING_SIGNED_UP":
