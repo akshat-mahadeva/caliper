@@ -18,7 +18,7 @@ export function createPublicCampaignTools(context: SessionContext) {
         context.ownerTimezone
       } timezone${
         context.leadTimezone && context.leadTimezone !== context.ownerTimezone
-          ? `, visitor is in ${context.leadTimezone}. IMPORTANT: Convert visitor's time to ${context.ownerTimezone} before calling this tool`
+          ? `. Visitor is in ${context.leadTimezone}. CRITICAL: You MUST convert times from visitor's timezone (${context.leadTimezone}) to owner's timezone (${context.ownerTimezone}) before calling this tool. Example: If visitor says "4pm" in ${context.leadTimezone}, convert to equivalent time in ${context.ownerTimezone} first.`
           : ""
       }. Use ISO format with timezone offset in ${
         context.ownerTimezone
@@ -27,12 +27,12 @@ export function createPublicCampaignTools(context: SessionContext) {
         startDate: z
           .string()
           .describe(
-            `Start date/time in ISO format with owner's timezone offset (e.g., 2024-01-15T10:00:00+05:30 for ${context.ownerTimezone})`
+            `Start date/time in ISO format with owner's timezone offset (${context.ownerTimezone}). MUST be converted from visitor's timezone if different. Example: 2024-12-05T10:30:00+00:00 for UTC or 2024-12-05T16:00:00+05:30 for Asia/Kolkata`
           ),
         endDate: z
           .string()
           .describe(
-            `End date/time in ISO format with owner's timezone offset (e.g., 2024-01-15T18:00:00+05:30 for ${context.ownerTimezone})`
+            `End date/time in ISO format with owner's timezone offset (${context.ownerTimezone}). MUST be converted from visitor's timezone if different. Example: 2024-12-05T11:30:00+00:00 for UTC or 2024-12-05T17:00:00+05:30 for Asia/Kolkata`
           ),
       }),
       needsApproval: false,

@@ -8,6 +8,8 @@ import { getTimezoneFromIP } from "@/lib/ip-timezone";
 import { headers } from "next/headers";
 import { calculateLeadPriority } from "@/lib/lead-scoring";
 import { getEffectiveCampaignStatus } from "@/lib/campaign-status";
+import { storeConversation } from "@/actions/conversation.actions";
+import type { ConversationMessage } from "@/types/conversation.type";
 
 export async function POST(request: Request) {
   try {
@@ -159,6 +161,59 @@ export async function POST(request: Request) {
     const response = createAgentUIStreamResponse({
       agent,
       messages,
+    });
+
+    // Store conversation asynchronously (don't block response)
+    // Convert messages to ConversationMessage format
+    // Handle various message structures from AI SDK
+    const conversationMessages: ConversationMessage[] = messages
+      .map((msg: {
+        role?: string;
+        content?: string | Array<{ type?: string; text?: string; content?: string }> | { text?: string };
+        text?: string;
+      }) => {
+        // Extract text content from various message formats
+        let content = "";
+
+        if (typeof msg.content === "string") {
+          content = msg.content;
+        } else if (Array.isArray(msg.content)) {
+          // Extract text from parts array (AI SDK format)
+          content = msg.content
+            .filter((part) => part.type === "text")
+            .map((part) => part.text || part.content || "")
+            .join(" ");
+        } else if (msg.content && typeof msg.content === "object" && "text" in msg.content) {
+          content = msg.content.text || "";
+        } else if (msg.text) {
+          content = msg.text;
+        } else if (msg.content && typeof msg.content === "object") {
+          // Try to stringify object content as fallback
+          content = JSON.stringify(msg.content);
+        }
+
+        // Skip messages without content
+        if (!content || content.trim() === "") {
+          return null;
+        }
+
+        return {
+          role: (msg.role === "user" ? "user" : "assistant") as "user" | "assistant",
+          content: content.trim(),
+          timestamp: new Date().toISOString(),
+        };
+      })
+      .filter((msg: ConversationMessage | null): msg is ConversationMessage => msg !== null);
+
+    // Store conversation in background
+    storeConversation({
+      sessionId,
+      campaignId: fullCampaign.id,
+      leadId: session.leadId || null,
+      messages: conversationMessages,
+    }).catch((error) => {
+      console.error("Failed to store conversation:", error);
+      // Don't fail the request if conversation storage fails
     });
 
     // After conversation, update lead priority score if lead exists

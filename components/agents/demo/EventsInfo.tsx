@@ -87,9 +87,12 @@ const EventsInfo = ({
       <CardContent className="divide-y divide-border px-3 pb-2 pt-0 mt-0">
         {events.map((e) => {
           const startTime = e.start?.dateTime ?? e.start?.date;
-          const formattedStart = startTime
-            ? new Date(startTime).toLocaleString()
-            : new Date().toLocaleString();
+          const startDate = startTime ? new Date(startTime) : new Date();
+          
+          // Validate date before using
+          const isValidDate = !isNaN(startDate.getTime());
+          const displayDate = isValidDate ? startDate : new Date();
+          const formattedStart = displayDate.toLocaleString();
 
           // Prefer htmlLink from Google API, fallback to constructed URL
           const calendarUrl =
@@ -114,7 +117,9 @@ const EventsInfo = ({
                   {e.summary || "(No title)"}
                 </a>
                 <div className="text-xs text-muted-foreground">
-                  {formatDistanceToNow(new Date(formattedStart), { addSuffix: true })}
+                  {isValidDate
+                    ? formatDistanceToNow(displayDate, { addSuffix: true })
+                    : "Invalid date"}
                 </div>
               </div>
 

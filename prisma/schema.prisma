@@ -69,11 +69,12 @@ model Campaign {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  leads    Lead[]
-  meetings Meeting[]
-  sessions Session[]
-  user     User?     @relation(fields: [userId], references: [id])
-  userId   String?
+  leads         Lead[]
+  meetings      Meeting[]
+  sessions      Session[]
+  conversations Conversation[]
+  user          User?          @relation(fields: [userId], references: [id])
+  userId        String?
 }
 
 enum CampaignType {
@@ -95,9 +96,10 @@ model Lead {
   priorityScore Int    @default(0) // based on interest, signals, conversation quality
   status        String @default("new") // new, scheduled, converted, archived
 
-  createdAt DateTime  @default(now())
-  meetings  Meeting[]
-  sessions  Session[]
+  createdAt     DateTime       @default(now())
+  meetings      Meeting[]
+  sessions      Session[]
+  conversations Conversation[]
 }
 
 model Meeting {
@@ -132,7 +134,8 @@ model Session {
   utmCampaign String?
   timezone    String? // Lead/visitor timezone (IANA format)
 
-  createdAt DateTime @default(now())
+  createdAt     DateTime       @default(now())
+  conversations Conversation[]
 }
 
 // ============================================
@@ -173,4 +176,30 @@ model BusyPeriod {
 
   @@index([userId])
   @@index([startTime, endTime])
+}
+
+// ============================================
+// CONVERSATIONS
+// ============================================
+
+model Conversation {
+  id        String  @id @default(cuid())
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  // Store messages as JSON array: [{role: "user"|"assistant", content: string}]
+  messages Json // Array of message objects
+
+  createdAt DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([leadId])
+  @@index([campaignId])
+  @@index([createdAt])
 }

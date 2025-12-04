@@ -165,3 +165,106 @@ export function isValidTimezone(timezone: string): boolean {
     return false;
   }
 }
+
+/**
+ * Convert a time from source timezone to target timezone
+ * Takes a date and time, creates datetime in source timezone, converts to target timezone
+ * Returns ISO string in target timezone format
+ * 
+ * @param date - The date to use (Date object or date string like "2024-12-05")
+ * @param time - Time string in source timezone (e.g., "16:00", "4:00 PM", "4pm")
+ * @param sourceTimezone - IANA timezone of the source (e.g., "Asia/Calcutta")
+ * @param targetTimezone - IANA timezone to convert to (e.g., "UTC")
+ * @returns ISO string in target timezone format (e.g., "2024-12-05T10:30:00+00:00")
+ */
+export function convertTimeBetweenTimezones(
+  date: Date | string,
+  time: string,
+  sourceTimezone: string,
+  targetTimezone: string
+): string {
+  try {
+    // Parse the date
+    const baseDate = typeof date === "string" ? new Date(date) : date;
+    const year = baseDate.getFullYear();
+    const month = baseDate.getMonth() + 1;
+    const day = baseDate.getDate();
+    
+    // Parse time string (handle formats like "16:00", "4:00 PM", "4pm")
+    let hours = 0;
+    let minutes = 0;
+    
+    const timeLower = time.toLowerCase().trim();
+    
+    // Handle "4pm", "4:30pm", "16:00", "4:00 PM" formats
+    if (timeLower.includes("pm") || timeLower.includes("am")) {
+      const isPM = timeLower.includes("pm");
+      const timePart = timeLower.replace(/[ap]m/g, "").trim();
+      const [h, m = "0"] = timePart.split(":").map(s => s.trim());
+      hours = parseInt(h, 10);
+      if (isPM && hours !== 12) hours += 12;
+      if (!isPM && hours === 12) hours = 0;
+      minutes = parseInt(m, 10);
+    } else {
+      // 24-hour format
+      const [h, m = "0"] = time.split(":").map(s => s.trim());
+      hours = parseInt(h, 10);
+      minutes = parseInt(m, 10);
+    }
+    
+    // Create a date string in ISO format (YYYY-MM-DDTHH:MM:SS)
+    const dateTimeStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00`;
+    
+    // Create a Date object representing this time in the source timezone
+    // We do this by creating a date and then using Intl to interpret it in source timezone
+    // Step 1: Create a date that represents midnight UTC on this date
+    const utcMidnight = new Date(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T00:00:00Z`);
+    
+    // Step 2: Get what time it is in source timezone at this UTC moment
+    const sourceFormatter = new Intl.DateTimeFormat("en", {
+      timeZone: sourceTimezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    
+    const sourceParts = sourceFormatter.formatToParts(utcMidnight);
+    const sourceHourAtUTC = parseInt(sourceParts.find(p => p.type === "hour")?.value || "0");
+    const sourceMinuteAtUTC = parseInt(sourceParts.find(p => p.type === "minute")?.value || "0");
+    
+    // Step 3: Calculate the UTC time that corresponds to our desired time in source timezone
+    // If it's 4pm (16:00) in source timezone, and source is UTC+5:30, then UTC is 10:30
+    // We need to find the UTC time where source timezone shows our desired time
+    const desiredHour = hours;
+    const desiredMinute = minutes;
+    
+    // Calculate offset: how many hours/minutes difference between UTC midnight and source midnight
+    const hourDiff = sourceHourAtUTC;
+    const minuteDiff = sourceMinuteAtUTC;
+    
+    // The UTC time that gives us desired time in source = desired time - offset
+    let utcHour = desiredHour - hourDiff;
+    let utcMinute = desiredMinute - minuteDiff;
+    
+    // Handle minute overflow
+    if (utcMinute < 0) {
+      utcMinute += 60;
+      utcHour -= 1;
+    }
+    if (utcHour < 0) {
+      utcHour += 24;
+    }
+    
+    // Create UTC date with calculated time
+    const utcDate = new Date(Date.UTC(year, month - 1, day, utcHour, utcMinute, 0));
+    
+    // Step 4: Format this UTC date in target timezone
+    return convertToTimezoneISO(utcDate.toISOString(), targetTimezone);
+  } catch (error) {
+    console.error("Error converting time between timezones:", error);
+    throw error;
+  }
+}

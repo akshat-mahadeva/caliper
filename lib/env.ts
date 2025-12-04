@@ -26,6 +26,8 @@ const envSchema = z.object({
   // Application URLs
   NEXT_PUBLIC_BASE_URL: z.string().min(1, "NEXT_PUBLIC_BASE_URL is required"),
   NEXT_PUBLIC_SERVER_URL: z.string().optional(),
+  RESEND_API_KEY: z.string().min(1, "RESEND_API_KEY is required"),
+  RISINLOOP_ADMIN_EMAIL: z.string().min(1, "RISINLOOP_ADMIN_EMAIL is required"),
 
   // Third-party API Keys
   GROQ_API_KEY: z.string().min(1, "GROQ_API_KEY is required"),

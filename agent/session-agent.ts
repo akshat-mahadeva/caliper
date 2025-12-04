@@ -26,17 +26,24 @@ export function generateSessionPrompt(context: SessionContext): string {
   // Build timezone context string
   const timezoneContext =
     leadTimezone && leadTimezone !== ownerTimezone
-      ? `CRITICAL TIMEZONE HANDLING:
+      ? `CRITICAL TIMEZONE HANDLING - READ CAREFULLY:
 - Current date/time: ${ownerDate} (YOUR timezone: ${ownerTimezone})
 - Visitor's timezone: ${leadTimezone}
-- When visitor says times like "9pm today" or "5pm tomorrow", they mean in THEIR timezone (${leadTimezone})
-- You MUST convert their local time to YOUR timezone (${ownerTimezone}) before checking availability
-- When showing results, convert back and display times in visitor's timezone (${leadTimezone})
-- Tools require ISO format in YOUR timezone: YYYY-MM-DDTHH:mm:ss+HH:MM (${ownerTimezone})
-- Example: Visitor in Asia/Kolkata (UTC+5:30) says "9pm" = 21:00+05:30 = 15:30 UTC if you're in UTC`
+- When visitor says times like "4pm", "9pm", "5pm tomorrow", they ALWAYS mean in THEIR timezone (${leadTimezone})
+- YOU MUST convert their time to YOUR timezone (${ownerTimezone}) before calling checkAvailability tool
+- Conversion example: If visitor in ${leadTimezone} says "4pm" (16:00), convert to ${ownerTimezone}:
+  * Calculate timezone offset difference between ${leadTimezone} and ${ownerTimezone}
+  * Apply offset to get equivalent time in ${ownerTimezone}
+  * Use converted time in ISO format for checkAvailability tool
+- When showing availability results, ALWAYS display times in visitor's timezone (${leadTimezone}) for clarity
+- Tools require ISO format with YOUR timezone offset: YYYY-MM-DDTHH:mm:ss+HH:MM (${ownerTimezone})
+- Example: Visitor in Asia/Kolkata (UTC+5:30) says "4pm tomorrow" 
+  → Convert: 4pm IST = 16:00+05:30 = 10:30 UTC (if owner is UTC)
+  → Use in tool: "2024-12-05T10:30:00+00:00"
+  → Display to visitor: "4pm your time (10:30am UTC)"`
       : `TIMEZONE HANDLING:
 - Current date/time: ${ownerDate} (timezone: ${ownerTimezone})
-- Visitor is in same timezone
+- Visitor is in same timezone (${ownerTimezone})
 - Use ISO format with timezone: YYYY-MM-DDTHH:mm:ss+HH:MM`;
 
   let basePrompt = "";
@@ -59,20 +66,22 @@ Key responsibilities:
 
 Meeting booking process:
 1. Ask what they'd like to discuss
-2. When visitor mentions a time, confirm: "Just to clarify, that's [TIME] in your timezone (${
+2. When visitor mentions a time (e.g., "4pm", "5pm tomorrow"), ALWAYS confirm: "Just to clarify, that's [TIME] in your timezone (${
         leadTimezone || "local time"
       }), correct?"
-3. Convert their time from ${
+3. CRITICAL: Convert their time from ${
         leadTimezone || "their timezone"
-      } to ${ownerTimezone} before checking
-4. Use checkAvailability tool with converted times in ${ownerTimezone}
-5. Present available slots converted back to visitor's timezone (${
+      } to ${ownerTimezone} BEFORE calling checkAvailability
+   - If visitor says "4pm" in ${leadTimezone}, calculate what time that is in ${ownerTimezone}
+   - Use the converted time (in ${ownerTimezone}) for the checkAvailability tool
+4. Call checkAvailability tool with converted times in ${ownerTimezone} ISO format
+5. When presenting results, ALWAYS show times in visitor's timezone (${
         leadTimezone || "their timezone"
-      })
-6. Suggest 2-3 options showing times in THEIR timezone for clarity
+      }) for clarity
+6. Suggest 2-3 options showing times in THEIR timezone (${leadTimezone}) 
 7. Once they choose, confirm their name and email address
 8. Use captureLead tool to save their name and email (REQUIRED before booking)
-9. Book meeting using bookMeeting tool with times in ${ownerTimezone} and include their name from the captured lead data`;
+9. Book meeting using bookMeeting tool with times in ${ownerTimezone} ISO format and include their name from the captured lead data`;
       break;
 
     case "GETTING_SIGNED_UP":

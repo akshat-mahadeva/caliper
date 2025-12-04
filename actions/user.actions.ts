@@ -16,6 +16,7 @@ import {
   updateUserProfileSchema,
 } from "@/lib/validations";
 import { initializeDefaultWorkingHours } from "@/actions/availability.actions";
+import { normalizeTimezone, getDefaultTimezone } from "@/lib/timezone-validation";
 
 // ============================================
 // TOKEN MANAGEMENT
@@ -203,13 +204,34 @@ export async function upsertUserFromGoogle(data: unknown) {
     ? encrypt(refreshToken)
     : undefined;
 
-  // Check if user exists
+  // Check if user exists and get their current timezone
   const existingUser = await prisma.user.findUnique({
     where: { email },
-    select: { id: true },
+    select: { id: true, timezone: true },
   });
 
   const isNewUser = !existingUser;
+
+  // Normalize and validate timezone
+  const normalizedTimezone = normalizeTimezone(timezone);
+
+  // Determine timezone to use:
+  // - For new users: use detected timezone or UTC
+  // - For existing users: only update if current timezone is UTC (default) and we detected a valid timezone
+  //   This allows fixing timezone if detection failed on first signup
+  let timezoneToSet: string | undefined;
+  if (isNewUser) {
+    // New user: use detected timezone or UTC
+    timezoneToSet = normalizedTimezone || getDefaultTimezone();
+  } else {
+    // Existing user: only update if current timezone is UTC and we have a valid detected timezone
+    const currentTimezone = existingUser?.timezone || getDefaultTimezone();
+    if (currentTimezone === getDefaultTimezone() && normalizedTimezone) {
+      // User has UTC (default) and we detected a valid timezone - update it
+      timezoneToSet = normalizedTimezone;
+    }
+    // Otherwise, don't update timezone (preserves user's manually set timezone)
+  }
 
   const user = await prisma.user.upsert({
     where: { email },
@@ -220,8 +242,8 @@ export async function upsertUserFromGoogle(data: unknown) {
       accessToken: encryptedAccessToken,
       refreshToken: encryptedRefreshToken,
       tokenExpiry: tokenExpiry || undefined,
-      // Only update timezone on first login (create), not on subsequent logins
-      // This prevents overwriting user's manually set timezone
+      // Only update timezone if we determined it should be updated
+      ...(timezoneToSet !== undefined ? { timezone: timezoneToSet } : {}),
       lastLoginAt: new Date(),
       updatedAt: new Date(),
     },
@@ -233,7 +255,7 @@ export async function upsertUserFromGoogle(data: unknown) {
       accessToken: encryptedAccessToken || null,
       refreshToken: encryptedRefreshToken || null,
       tokenExpiry: tokenExpiry || null,
-      timezone: timezone || "UTC", // Use detected timezone or default to UTC
+      timezone: timezoneToSet || getDefaultTimezone(),
       lastLoginAt: new Date(),
     },
   });

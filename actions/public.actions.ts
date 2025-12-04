@@ -9,6 +9,20 @@ import { getAvailableSlots } from "@/lib/availability-utils";
 import { validateOrThrow } from "@/lib/validations";
 import { decrypt, encrypt } from "@/lib/encryption";
 import { env } from "@/lib/env";
+import { sendEmailToOwner } from "@/lib/resend";
+import {
+  generateLeadCapturedEmailTemplate,
+  generateMeetingBookedEmailTemplate,
+} from "@/lib/email-templates";
+import type {
+  LeadCapturedEmailData,
+  MeetingBookedEmailData,
+} from "@/types/email.type";
+import {
+  getRecentCampaignConversations,
+  getConversationsByLead,
+} from "@/actions/conversation.actions";
+import { compareLeadWithPrevious } from "@/lib/lead-scoring";
 import {
   publicIdSchema,
   campaignOwnerTokensSchema,
@@ -280,10 +294,10 @@ export async function checkOwnerAvailability(
       calendarEvents,
       user
         ? {
-            breakEnabled: user.breakEnabled,
-            breakStartTime: user.breakStartTime,
-            breakEndTime: user.breakEndTime,
-          }
+          breakEnabled: user.breakEnabled,
+          breakStartTime: user.breakStartTime,
+          breakEndTime: user.breakEndTime,
+        }
         : undefined
     );
 
@@ -381,7 +395,7 @@ export async function bookMeetingForCampaign(
       },
     });
 
-    // Send manual email confirmation to attendee
+    // Send email confirmation to attendee
     try {
       const startTimeFormatted = formatDualTimezone(
         new Date(validated.startTime).toISOString(),
@@ -394,9 +408,8 @@ export async function bookMeetingForCampaign(
         leadTimezone
       );
 
-      const emailSubject = `Meeting Confirmed: ${
-        validated.attendeeName || "Meeting"
-      }`;
+      const emailSubject = `Meeting Confirmed: ${validated.attendeeName || "Meeting"
+        }`;
       const emailBody = `
 Hello,
 
@@ -404,15 +417,13 @@ Your meeting has been confirmed!
 
 Meeting Details:
 • Title: ${validated.attendeeName || "Meeting"}
-${
-  validated.notes ? `• Description: ${validated.notes}\n` : ""
-}• Start Time: ${startTimeFormatted}
+${validated.notes ? `• Description: ${validated.notes}\n` : ""
+        }• Start Time: ${startTimeFormatted}
 • End Time: ${endTimeFormatted}
 • Google Meet Link: ${event.data.hangoutLink || "Will be shared shortly"}
-• Calendar Event: ${
-        event.data.htmlLink ||
+• Calendar Event: ${event.data.htmlLink ||
         `https://calendar.google.com/calendar/r/eventedit/${event.data.id}`
-      }
+        }
 
 You should also receive a calendar invitation from Google Calendar.
 
@@ -428,7 +439,63 @@ Best regards
         emailBody
       );
     } catch (emailError) {
-      console.error("Failed to send confirmation email:", emailError);
+      console.error("Failed to send confirmation email to attendee:", emailError);
+      // Don't fail the whole operation if email fails
+    }
+
+    // Send email notification to campaign owner
+    try {
+      const campaign = await prisma.campaign.findUnique({
+        where: { id: validated.campaignId },
+        select: {
+          name: true,
+          ownerId: true,
+        },
+      });
+
+      if (campaign && tokens.email) {
+        const startTimeFormatted = formatDualTimezone(
+          new Date(validated.startTime).toISOString(),
+          ownerTimezone,
+          leadTimezone
+        );
+        const endTimeFormatted = formatDualTimezone(
+          new Date(validated.endTime).toISOString(),
+          ownerTimezone,
+          leadTimezone
+        );
+
+        const emailData: MeetingBookedEmailData = {
+          campaignName: campaign.name,
+          meetingTitle: validated.attendeeName || "Meeting",
+          attendeeName: validated.attendeeName,
+          attendeeEmail: validated.attendeeEmail,
+          startTime: startTimeFormatted,
+          endTime: endTimeFormatted,
+          googleMeetLink: event.data.hangoutLink || null,
+          calendarLink: event.data.htmlLink || null,
+          notes: validated.notes || null,
+        };
+
+        const html = generateMeetingBookedEmailTemplate(emailData);
+        const result = await sendEmailToOwner({
+          to: tokens.email,
+          subject: `New Meeting Booked: ${campaign.name}`,
+          html,
+        });
+
+        if (!result.success) {
+          console.error(
+            "Failed to send meeting booked email notification to owner:",
+            result.error
+          );
+        }
+      }
+    } catch (emailError) {
+      console.error(
+        "Error sending meeting booked email notification to owner:",
+        emailError
+      );
       // Don't fail the whole operation if email fails
     }
 
@@ -542,9 +609,8 @@ export async function rescheduleMeetingForCampaign(
           }).format(date);
         };
 
-        const emailSubject = `Meeting Rescheduled: ${
-          event.data.summary || "Your Meeting"
-        }`;
+        const emailSubject = `Meeting Rescheduled: ${event.data.summary || "Your Meeting"
+          }`;
         const emailBody = `
 Hello,
 
@@ -627,6 +693,63 @@ export async function captureLeadForSession(
         },
       });
 
+      // Send email notification to campaign owner if new contact info was added
+      const hasNewInfo =
+        (validated.email && !existingSession.lead.email) ||
+        (validated.phone && !existingSession.lead.phone) ||
+        (validated.name && !existingSession.lead.name);
+
+      if (hasNewInfo) {
+        try {
+          const campaign = await prisma.campaign.findUnique({
+            where: { id: validated.campaignId },
+            select: {
+              name: true,
+              publicId: true,
+              ownerId: true,
+            },
+          });
+
+          if (campaign) {
+            const owner = await prisma.user.findUnique({
+              where: { id: campaign.ownerId },
+              select: { email: true },
+            });
+
+            if (owner?.email) {
+              const emailData: LeadCapturedEmailData = {
+                campaignName: campaign.name,
+                leadName: updatedLead.name || null,
+                leadEmail: updatedLead.email || null,
+                leadPhone: updatedLead.phone || null,
+                campaignPublicId: campaign.publicId,
+                priorityScore: updatedLead.priorityScore,
+              };
+
+              const html = generateLeadCapturedEmailTemplate(emailData);
+              const result = await sendEmailToOwner({
+                to: owner.email,
+                subject: `Lead Updated: ${campaign.name}`,
+                html,
+              });
+
+              if (!result.success) {
+                console.error(
+                  "Failed to send lead updated email notification:",
+                  result.error
+                );
+              }
+            }
+          }
+        } catch (emailError) {
+          console.error(
+            "Error sending lead updated email notification:",
+            emailError
+          );
+          // Don't fail the whole operation if email fails
+        }
+      }
+
       return {
         success: true,
         message: "Lead updated",
@@ -651,6 +774,105 @@ export async function captureLeadForSession(
       where: { id: validated.sessionId },
       data: { leadId: lead.id },
     });
+
+    // Get campaign details for email and AI ranking
+    const campaign = await prisma.campaign.findUnique({
+      where: { id: validated.campaignId },
+      select: {
+        name: true,
+        publicId: true,
+        ownerId: true,
+        campaignType: true,
+        productDetails: true,
+      },
+    });
+
+    // Send email notification to campaign owner
+    if (campaign) {
+      try {
+        const owner = await prisma.user.findUnique({
+          where: { id: campaign.ownerId },
+          select: { email: true },
+        });
+
+        if (owner?.email) {
+          const emailData: LeadCapturedEmailData = {
+            campaignName: campaign.name,
+            leadName: validated.name || null,
+            leadEmail: validated.email || null,
+            leadPhone: validated.phone || null,
+            campaignPublicId: campaign.publicId,
+            priorityScore: lead.priorityScore,
+          };
+
+          const html = generateLeadCapturedEmailTemplate(emailData);
+          const result = await sendEmailToOwner({
+            to: owner.email,
+            subject: `New Lead Captured: ${campaign.name}`,
+            html,
+          });
+
+          if (!result.success) {
+            console.error(
+              "Failed to send lead captured email notification:",
+              result.error
+            );
+          }
+        }
+      } catch (emailError) {
+        console.error("Error sending lead captured email notification:", emailError);
+        // Don't fail the whole operation if email fails
+      }
+    }
+
+    // AI-based priority ranking: Compare with previous leads
+    try {
+      // Get conversation for this lead
+      const leadConversations = await getConversationsByLead(lead.id);
+
+      if (leadConversations.length > 0) {
+        // Get the most recent conversation (should be the current one)
+        const newConversation = leadConversations[leadConversations.length - 1];
+
+        // Get previous conversations from this campaign (excluding current lead)
+        const previousConversations = await getRecentCampaignConversations(
+          validated.campaignId,
+          10 // Compare with up to 10 previous leads
+        );
+
+        // Filter out conversations from the current lead
+        const otherLeadConversations = previousConversations
+          .filter((conv) => conv.leadId !== lead.id)
+          .map((conv) => conv.messages);
+
+        // Only do AI comparison if we have previous leads to compare with
+        if (otherLeadConversations.length > 0 && campaign) {
+          const comparisonResult = await compareLeadWithPrevious({
+            newConversation: newConversation.messages,
+            previousConversations: otherLeadConversations,
+            campaignContext: {
+              name: campaign.name,
+              type: campaign.campaignType,
+              productDetails: campaign.productDetails,
+            },
+          });
+
+          // Update lead priority score with AI-computed score
+          await prisma.lead.update({
+            where: { id: lead.id },
+            data: { priorityScore: comparisonResult.priorityScore },
+          });
+
+          console.log(
+            `AI ranking for lead ${lead.id}: Score ${comparisonResult.priorityScore}/100. ${comparisonResult.reasoning}`
+          );
+        }
+      }
+    } catch (rankingError) {
+      console.error("Error in AI-based priority ranking:", rankingError);
+      // Don't fail the whole operation if AI ranking fails
+      // Lead still gets created with default score
+    }
 
     return {
       success: true,

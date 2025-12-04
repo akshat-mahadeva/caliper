@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { upsertUserFromGoogle } from "@/actions/user.actions";
 import { getClientIP, getTimezoneFromIP } from "@/lib/ip-timezone";
+import { normalizeTimezone } from "@/lib/timezone-validation";
 import { env } from "@/lib/env";
 
 export async function GET(req: Request) {
@@ -18,24 +19,35 @@ export async function GET(req: Request) {
     }
 
     // Extract timezone from OAuth state (client-side detected)
-    let timezone: string | undefined;
+    let detectedTimezone: string | undefined;
     if (state) {
       try {
         const stateData = JSON.parse(state);
-        timezone = stateData.timezone;
+        const rawTimezone = stateData.timezone;
+        // Normalize and validate timezone from state
+        detectedTimezone = normalizeTimezone(rawTimezone) || undefined;
       } catch {
         // Invalid state, ignore
       }
     }
 
-    // Fallback to IP-based detection if client didn't provide timezone
-    if (!timezone) {
-      const headersList = await headers();
-      const clientIP = getClientIP(headersList);
-      if (clientIP) {
-        timezone = (await getTimezoneFromIP(clientIP)) || undefined;
+    // Fallback to IP-based detection if client didn't provide valid timezone
+    if (!detectedTimezone) {
+      try {
+        const headersList = await headers();
+        const clientIP = getClientIP(headersList);
+        if (clientIP) {
+          const ipTimezone = await getTimezoneFromIP(clientIP);
+          // Normalize IP-detected timezone
+          detectedTimezone = normalizeTimezone(ipTimezone) || undefined;
+        }
+      } catch (error) {
+        console.error("Error detecting timezone from IP:", error);
       }
     }
+
+    // Only pass timezone if we successfully detected and validated one
+    const timezone = detectedTimezone;
 
     // Build body as URL-encoded string
     const body = new URLSearchParams({
