@@ -11,7 +11,7 @@ import {
   EmptyTitle,
 } from "../../ui/empty";
 import { Calendar, Sparkles } from "lucide-react";
-import moment from "moment";
+import { formatDistanceToNow } from "date-fns";
 import { Badge } from "../../ui/badge";
 
 const EventsInfo = ({
@@ -114,7 +114,7 @@ const EventsInfo = ({
                   {e.summary || "(No title)"}
                 </a>
                 <div className="text-xs text-muted-foreground">
-                  {moment(formattedStart).fromNow()}
+                  {formatDistanceToNow(new Date(formattedStart), { addSuffix: true })}
                 </div>
               </div>
 
