@@ -46,7 +46,8 @@ export default function RescheduleMeetingToolInterface({
   addToolApprovalResponse,
 }: RescheduleMeetingToolInterfaceProps) {
   // Format date for display in IST
-  const formatDate = (isoString: string) => {
+  const formatDate = (isoString: string | undefined) => {
+    if (!isoString) return "Not specified";
     return new Intl.DateTimeFormat("en-IN", {
       timeZone: "Asia/Kolkata",
       dateStyle: "medium",
@@ -63,7 +64,8 @@ export default function RescheduleMeetingToolInterface({
         icon={<Calendar className="w-4 h-4" />}
       />
 
-      {part.state === "approval-requested" && (
+      {/* Show approval UI when approval is requested */}
+      {part.state === "approval-requested" && part.approval && (
         <ToolContent className="p-3">
           <div className="space-y-3 p-3">
             <p className="text-sm text-muted-foreground">
@@ -74,10 +76,10 @@ export default function RescheduleMeetingToolInterface({
               <div className="bg-muted p-3 rounded-md text-sm space-y-1">
                 <div>
                   <strong>New Start:</strong>{" "}
-                  {formatDate(part.input.newStartTime)}
+                  {formatDate(part.input?.newStartTime)}
                 </div>
                 <div>
-                  <strong>New End:</strong> {formatDate(part.input.newEndTime)}
+                  <strong>New End:</strong> {formatDate(part.input?.newEndTime)}
                 </div>
               </div>
             )}
@@ -110,9 +112,40 @@ export default function RescheduleMeetingToolInterface({
         </ToolContent>
       )}
 
-      <ToolContent className="p-3">
-        {part.output ? (
-          part.output.success ? (
+      {/* Always show input details when available (for other states) */}
+      {part.input && part.state !== "approval-requested" && (
+        <ToolContent className="p-3">
+          <div className="space-y-3 p-3">
+            <p className="text-sm text-muted-foreground">
+              Rescheduling meeting to new time:
+            </p>
+            <div className="bg-muted p-3 rounded-md text-sm space-y-1">
+              <div>
+                <strong>New Start:</strong>{" "}
+                {formatDate(part.input?.newStartTime)}
+              </div>
+              <div>
+                <strong>New End:</strong> {formatDate(part.input?.newEndTime)}
+              </div>
+            </div>
+            {part.state === "input-streaming" && (
+              <p className="text-xs text-muted-foreground italic">
+                Preparing reschedule details...
+              </p>
+            )}
+            {part.state === "input-available" && !part.output && (
+              <p className="text-xs text-muted-foreground italic">
+                Waiting for approval...
+              </p>
+            )}
+          </div>
+        </ToolContent>
+      )}
+
+      {/* Show output when available */}
+      {part.output && (
+        <ToolContent className="p-3">
+          {part.output.success ? (
             <ToolOutput
               className="bg-transparent p-0 px-0 border-none w-full"
               output={
@@ -122,7 +155,7 @@ export default function RescheduleMeetingToolInterface({
                   </div>
                   {part.input && (
                     <div className="text-muted-foreground">
-                      New time: {formatDate(part.input.newStartTime)}
+                      New time: {formatDate(part.input?.newStartTime)}
                     </div>
                   )}
                   {part.output.data?.htmlLink && (
@@ -142,11 +175,16 @@ export default function RescheduleMeetingToolInterface({
             />
           ) : (
             <ToolOutput output={null} errorText={part.output.message} />
-          )
-        ) : (
+          )}
+        </ToolContent>
+      )}
+
+      {/* Show error if present and no output */}
+      {!part.output && part.errorText && (
+        <ToolContent className="p-3">
           <ToolOutput output={null} errorText={part.errorText} />
-        )}
-      </ToolContent>
+        </ToolContent>
+      )}
     </Tool>
   );
 }

@@ -18,21 +18,21 @@ export function createPublicCampaignTools(context: SessionContext) {
         context.ownerTimezone
       } timezone${
         context.leadTimezone && context.leadTimezone !== context.ownerTimezone
-          ? `. Visitor is in ${context.leadTimezone}. CRITICAL: You MUST convert times from visitor's timezone (${context.leadTimezone}) to owner's timezone (${context.ownerTimezone}) before calling this tool. Example: If visitor says "4pm" in ${context.leadTimezone}, convert to equivalent time in ${context.ownerTimezone} first.`
+          ? `. Visitor is in ${context.leadTimezone}. Convert times from visitor's timezone to owner's timezone before calling.`
           : ""
       }. Use ISO format with timezone offset in ${
         context.ownerTimezone
-      }. Returns available time slots considering all three sources.`,
+      }. For specific time checks, use 1-hour windows (startTime to startTime+1hour). Returns a "slots" array with available time slots.`,
       inputSchema: z.object({
         startDate: z
           .string()
           .describe(
-            `Start date/time in ISO format with owner's timezone offset (${context.ownerTimezone}). MUST be converted from visitor's timezone if different. Example: 2024-12-05T10:30:00+00:00 for UTC or 2024-12-05T16:00:00+05:30 for Asia/Kolkata`
+            `Start date/time in ISO format with owner's timezone offset (${context.ownerTimezone}). Example: 2024-12-06T23:00:00+05:30 for Asia/Kolkata`
           ),
         endDate: z
           .string()
           .describe(
-            `End date/time in ISO format with owner's timezone offset (${context.ownerTimezone}). MUST be converted from visitor's timezone if different. Example: 2024-12-05T11:30:00+00:00 for UTC or 2024-12-05T17:00:00+05:30 for Asia/Kolkata`
+            `End date/time in ISO format with owner's timezone offset (${context.ownerTimezone}). For specific time checks, use startTime+1hour. Example: 2024-12-07T00:00:00+05:30 for Asia/Kolkata`
           ),
       }),
       needsApproval: false,
@@ -54,24 +54,18 @@ export function createPublicCampaignTools(context: SessionContext) {
 
     // Tool 2: Book a meeting
     bookMeeting: tool({
-      description: `Book a meeting on the owner's calendar. Owner is in ${
-        context.ownerTimezone
-      } timezone${
-        context.leadTimezone && context.leadTimezone !== context.ownerTimezone
-          ? `, visitor is in ${context.leadTimezone}. IMPORTANT: Times must be in ${context.ownerTimezone}, not visitor's timezone`
-          : ""
-      }. Only use this after confirming availability and getting attendee email.`,
+      description: `Book a meeting on the owner's calendar. Owner is in ${context.ownerTimezone} timezone. Times must be in ${context.ownerTimezone} ISO format. Only use this after confirming availability and getting attendee email.`,
       inputSchema: z.object({
         title: z.string().describe("Meeting title/subject"),
         startTime: z
           .string()
           .describe(
-            `Meeting start time in ISO format with owner's timezone offset (e.g., 2024-01-15T10:00:00+05:30 for ${context.ownerTimezone})`
+            `Meeting start time in ISO format with owner's timezone offset (${context.ownerTimezone}). Example: 2024-12-06T23:00:00+05:30`
           ),
         endTime: z
           .string()
           .describe(
-            `Meeting end time in ISO format with owner's timezone offset (e.g., 2024-01-15T11:00:00+05:30 for ${context.ownerTimezone})`
+            `Meeting end time in ISO format with owner's timezone offset (${context.ownerTimezone}). Example: 2024-12-07T00:00:00+05:30`
           ),
         attendeeName: z
           .string()
@@ -221,12 +215,12 @@ export function createPublicCampaignTools(context: SessionContext) {
         newStartTime: z
           .string()
           .describe(
-            `New meeting start time in ISO format with owner's timezone offset (e.g., 2024-01-15T10:00:00+05:30 for ${context.ownerTimezone})`
+            `New meeting start time in ISO format with owner's timezone offset (${context.ownerTimezone}). Example: 2024-12-06T23:00:00+05:30`
           ),
         newEndTime: z
           .string()
           .describe(
-            `New meeting end time in ISO format with owner's timezone offset (e.g., 2024-01-15T11:00:00+05:30 for ${context.ownerTimezone})`
+            `New meeting end time in ISO format with owner's timezone offset (${context.ownerTimezone}). Example: 2024-12-07T00:00:00+05:30`
           ),
       }),
       needsApproval: true,

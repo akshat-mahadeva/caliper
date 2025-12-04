@@ -47,13 +47,11 @@ const BookMeetingToolInterface = ({
   part,
   addToolApprovalResponse,
 }: BookMeetingToolInterfaceProps) => {
-  const formatDateWithTimezone = (dateStr: string) => {
+  const formatDateWithTimezone = (dateStr: string | undefined) => {
+    if (!dateStr) return "Not specified";
     try {
       const date = new Date(dateStr);
       if (date.toString() === "Invalid Date") return dateStr;
-
-      // Get timezone name (e.g., "Asia/Kolkata", "UTC")
-      const timezoneName = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
       // Format date with timezone
       const formatted = date.toLocaleString(undefined, {
@@ -70,7 +68,7 @@ const BookMeetingToolInterface = ({
         .pop();
 
       return `${formatted} (${tzAbbr})`;
-    } catch (error) {
+    } catch {
       return dateStr;
     }
   };
@@ -83,7 +81,9 @@ const BookMeetingToolInterface = ({
         title="Book Meeting"
         icon={<Calendar className="w-4 h-4" />}
       />
-      {part.state === "approval-requested" && (
+
+      {/* Show approval UI when approval is requested */}
+      {part.state === "approval-requested" && part.approval && (
         <ToolContent className="p-3">
           <div className="space-y-3 p-3">
             <p className="text-sm text-muted-foreground">
@@ -101,11 +101,11 @@ const BookMeetingToolInterface = ({
                 )}
                 <div>
                   <strong>Start:</strong>{" "}
-                  {formatDateWithTimezone(part.input.startTime)}
+                  {formatDateWithTimezone(part.input?.startTime)}
                 </div>
                 <div>
                   <strong>End:</strong>{" "}
-                  {formatDateWithTimezone(part.input.endTime)}
+                  {formatDateWithTimezone(part.input?.endTime)}
                 </div>
                 <div>
                   <strong>Attendee:</strong> {part.input.attendeeEmail}
@@ -140,9 +140,53 @@ const BookMeetingToolInterface = ({
           </div>
         </ToolContent>
       )}
-      <ToolContent className="p-3">
-        {part.output ? (
-          part.output.success ? (
+
+      {/* Always show input details when available (for other states) */}
+      {part.input && part.state !== "approval-requested" && (
+        <ToolContent className="p-3">
+          <div className="space-y-3 p-3">
+            <p className="text-sm text-muted-foreground">
+              Booking meeting with the following details:
+            </p>
+            <div className="bg-muted p-3 rounded-md text-sm space-y-1">
+              <div>
+                <strong>Title:</strong> {part.input.title}
+              </div>
+              {part.input.description && (
+                <div>
+                  <strong>Description:</strong> {part.input.description}
+                </div>
+              )}
+              <div>
+                <strong>Start:</strong>{" "}
+                {formatDateWithTimezone(part.input?.startTime)}
+              </div>
+              <div>
+                <strong>End:</strong>{" "}
+                {formatDateWithTimezone(part.input?.endTime)}
+              </div>
+              <div>
+                <strong>Attendee:</strong> {part.input.attendeeEmail}
+              </div>
+            </div>
+            {part.state === "input-streaming" && (
+              <p className="text-xs text-muted-foreground italic">
+                Preparing meeting details...
+              </p>
+            )}
+            {part.state === "input-available" && !part.output && (
+              <p className="text-xs text-muted-foreground italic">
+                Waiting for approval...
+              </p>
+            )}
+          </div>
+        </ToolContent>
+      )}
+
+      {/* Show output when available */}
+      {part.output && (
+        <ToolContent className="p-3">
+          {part.output.success ? (
             <ToolOutput
               className="bg-transparent p-0 px-0 border-none w-full"
               output={
@@ -167,11 +211,16 @@ const BookMeetingToolInterface = ({
             />
           ) : (
             <ToolOutput output={null} errorText={part.output.message} />
-          )
-        ) : (
+          )}
+        </ToolContent>
+      )}
+
+      {/* Show error if present and no output */}
+      {!part.output && part.errorText && (
+        <ToolContent className="p-3">
           <ToolOutput output={null} errorText={part.errorText} />
-        )}
-      </ToolContent>
+        </ToolContent>
+      )}
     </Tool>
   );
 };

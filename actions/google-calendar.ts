@@ -1,6 +1,6 @@
 "use server";
 
-import { getAccessToken } from "./user.actions";
+import { getAccessToken, getCurrentUser } from "./user.actions";
 import { validateOrThrow } from "@/lib/validations";
 import {
   createEventSchema,
@@ -82,6 +82,14 @@ export async function createEvent(
   try {
     const validated = validateOrThrow(createEventSchema, data);
     const accessToken = await getAccessToken();
+
+    // Get user's timezone from database
+    const user = await getCurrentUser();
+    // Use user's timezone or default to Asia/Kolkata (IST)
+    const userTimezone = user?.timezone && user.timezone !== "UTC"
+      ? user.timezone
+      : "Asia/Kolkata";
+
     const res = await fetch(`${GOOGLE_CALENDAR_API}/calendars/primary/events`, {
       method: "POST",
       headers: {
@@ -93,11 +101,11 @@ export async function createEvent(
         description: validated.description,
         start: {
           dateTime: validated.start,
-          timeZone: "Asia/Kolkata", // ✅ ADD THIS
+          timeZone: userTimezone,
         },
         end: {
           dateTime: validated.end,
-          timeZone: "Asia/Kolkata", // ✅ ADD THIS
+          timeZone: userTimezone,
         },
         attendees: validated.attendees?.map((email) => ({ email })),
       }),

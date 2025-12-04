@@ -1,14 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState, useEffect } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, UIMessage } from "ai";
+import { DefaultChatTransport } from "ai";
 import { PublicCampaignData } from "@/types/public.types";
 import { v4 as uuidv4 } from "uuid";
-import { getSessionId, setSessionId } from "@/lib/cookies";
 import { detectDeviceType } from "@/lib/device-detection";
-import { Button } from "@/components/ui/button";
-import { MessageSquarePlus } from "lucide-react";
 import {
   Conversation,
   ConversationContent,
@@ -26,7 +23,6 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { LoaderOne } from "@/components/ui/loader";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
-import { toast } from "sonner";
 import CheckAvailabilityToolInterface, {
   CheckAvailabilityToolPart,
 } from "./tools/CheckAvailabilityToolInterface";
@@ -50,19 +46,16 @@ import { ArrowRight } from "lucide-react";
 
 interface PublicCampaignPageProps {
   campaign: PublicCampaignData;
-  initialMessages?: UIMessage[];
 }
 
 export function PublicCampaignPage({
   campaign,
-  initialMessages = [],
 }: PublicCampaignPageProps) {
   const [input, setInput] = useState("");
-  const [sessionId, setSessionIdState] = useState<string>("");
-  const [isReady, setIsReady] = useState(false);
-  const [loadedSessionId, setLoadedSessionId] = useState<string | null>(null);
-
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Generate sessionId once on mount (simple UUID, no persistence)
+  const sessionId = useMemo(() => uuidv4(), []);
 
   // Detect visitor's timezone on mount
   const leadTimezone = useMemo(() => {
@@ -85,72 +78,13 @@ export function PublicCampaignPage({
     }
   }, []);
 
-  // Initialize session ID from cookie (client-side only, works in incognito mode)
-  useEffect(() => {
-    // Client-side only - never runs during SSR
-    if (typeof window === "undefined") {
-      // During SSR, set a temporary sessionId to prevent errors
-      setSessionIdState("");
-      return;
-    }
-
-    try {
-      // Get or create sessionId from cookie
-      let sid = getSessionId(campaign.publicId);
-      if (!sid) {
-        // New visitor - create sessionId and store in cookie
-        sid = uuidv4();
-        setSessionId(campaign.publicId, sid);
-      }
-
-      setSessionIdState(sid);
-      setIsReady(true);
-    } catch (error) {
-      console.error("Error initializing session:", error);
-      // Fallback: create a new sessionId even if cookie read fails
-      const sid = uuidv4();
-      setSessionId(campaign.publicId, sid);
-      setSessionIdState(sid);
-      setIsReady(true);
-    }
-  }, [campaign.publicId]);
-
-  // Handle new chat - generate new sessionId and reset
-  const handleNewChat = () => {
-    if (typeof window === "undefined") return;
-
-    // Clear current messages first
-    setMessages([]);
-
-    // Generate new sessionId
-    const newSessionId = uuidv4();
-
-    // Update cookie with new sessionId
-    setSessionId(campaign.publicId, newSessionId);
-
-    // Reset state
-    setSessionIdState(newSessionId);
-    setLoadedSessionId(null); // Clear loaded session reference
-    setIsReady(false);
-
-    // Re-initialize useChat with new sessionId
-    // This will trigger useEffect to set isReady back to true
-    setTimeout(() => {
-      setIsReady(true);
-    }, 0);
-  };
-
-  // Only initialize useChat when ready and sessionId exists
-  // Messages will be loaded server-side when user sends first message after refresh
-  // The server loads previous messages and includes them in the response
+  // Simple useChat setup like AgentHomePage
   const {
     messages,
     sendMessage,
     status,
     addToolApprovalResponse,
-    setMessages,
   } = useChat({
-    id: isReady && sessionId ? sessionId : undefined,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     transport: new DefaultChatTransport({
       api: "/api/session-agent",
@@ -158,66 +92,17 @@ export function PublicCampaignPage({
         "Content-Type": "application/json",
       },
       body: () => ({
-        // Use function to get latest values at request time
         publicId: campaign.publicId,
-        sessionId: sessionId || "",
+        sessionId: sessionId,
         leadTimezone: leadTimezone || null,
         deviceType: deviceType || null,
+        messages: messages.slice(-6),
       }),
     }),
-    onError: (error) => {
-      console.error("Chat error:", error);
-
-      // Check if it's a token limit error
-      if (error.message?.includes("token_limit") || error.message?.includes("too large")) {
-        toast.error("Conversation too long", {
-          description: "The conversation has become too long. Please start a new chat to continue.",
-          duration: 5000,
-        });
-
-        // Add error message to chat
-        const errorMessage: UIMessage = {
-          id: `error-${Date.now()}`,
-          role: "assistant",
-          parts: [
-            {
-              type: "text",
-              text: "I apologize, but our conversation has become too long for me to process. Please click 'New Chat' to start a fresh conversation.",
-            },
-          ],
-        };
-        setMessages((prev) => [...prev, errorMessage]);
-      } else {
-        toast.error("Error", {
-          description: "An error occurred. Please try again.",
-          duration: 3000,
-        });
-      }
-    },
   });
 
-  // Update loadedSessionId when initialMessages are loaded for a sessionId
-  useEffect(() => {
-    if (sessionId && initialMessages.length > 0 && loadedSessionId !== sessionId) {
-      setLoadedSessionId(sessionId);
-    }
-  }, [sessionId, initialMessages.length, loadedSessionId]);
-
-  // Set initial messages only if sessionId matches the one used to load them
-  useEffect(() => {
-    if (
-      isReady &&
-      sessionId &&
-      initialMessages.length > 0 &&
-      loadedSessionId === sessionId &&
-      messages.length === 0
-    ) {
-      setMessages(initialMessages);
-    }
-  }, [isReady, sessionId, initialMessages, messages.length, setMessages, loadedSessionId]);
-
   const handleSubmit = () => {
-    if (input.trim() && isReady && sessionId) {
+    if (input.trim()) {
       sendMessage({ text: input });
       setInput("");
     }
@@ -228,20 +113,6 @@ export function PublicCampaignPage({
       {/* Main Chat Interface - Full Width */}
       <div className="flex-1 flex flex-col gap-5 overflow-hidden p-5">
         <Conversation className="flex-1 gap-5 pt-5 max-w-4xl mx-auto w-full flex flex-col">
-          {/* New Chat Button - Show when there are messages */}
-          {messages.length > 0 && (
-            <div className="flex justify-end mb-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleNewChat}
-                className="gap-2"
-              >
-                <MessageSquarePlus className="w-4 h-4" />
-                New Chat
-              </Button>
-            </div>
-          )}
           <ConversationContent className="flex-1 w-full flex flex-col ">
             {messages.length === 0 ? (
               <ConversationEmptyState>
@@ -297,6 +168,19 @@ export function PublicCampaignPage({
                 <Message from={message.role} key={message.id}>
                   <MessageContent>
                     {message.parts.map((part, idx) => {
+                      // Debug logging to see what parts are in messages
+                      if (process.env.NODE_ENV === "development") {
+                        const toolPart = part as { state?: string; input?: unknown; output?: unknown; approval?: { id: string } };
+                        console.log("Rendering part:", {
+                          type: part.type,
+                          state: toolPart.state,
+                          hasInput: !!toolPart.input,
+                          hasOutput: !!toolPart.output,
+                          hasApproval: !!toolPart.approval,
+                          part,
+                        });
+                      }
+
                       switch (part.type) {
                         case "text":
                           return (
@@ -357,6 +241,33 @@ export function PublicCampaignPage({
                           );
 
                         default:
+                          // Fallback for unknown tool parts - render basic info
+                          if (part.type?.startsWith("tool-")) {
+                            const toolPart = part as { state?: string; input?: unknown; output?: unknown };
+                            return (
+                              <div
+                                key={idx}
+                                className="p-3 bg-muted rounded-md text-sm"
+                              >
+                                <p className="font-semibold">
+                                  Unknown Tool: {part.type}
+                                </p>
+                                <p className="text-muted-foreground text-xs mt-1">
+                                  State: {toolPart.state || "unknown"}
+                                </p>
+                                {toolPart.input !== undefined && toolPart.input !== null && (
+                                  <pre className="mt-2 text-xs overflow-auto">
+                                    {String(JSON.stringify(toolPart.input, null, 2))}
+                                  </pre>
+                                )}
+                                {toolPart.output !== undefined && toolPart.output !== null && (
+                                  <pre className="mt-2 text-xs overflow-auto">
+                                    {String(JSON.stringify(toolPart.output, null, 2))}
+                                  </pre>
+                                )}
+                              </div>
+                            );
+                          }
                           return null;
                       }
                     })}

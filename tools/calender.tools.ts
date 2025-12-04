@@ -60,13 +60,27 @@ export const calendarTools = {
   }),
 
   createEvent: tool({
-    description:
-      "Create a new calendar event in the primary calendar. Provide start and end as ISO 8601 strings (e.g., '2024-12-20T17:00:00Z' for UTC).",
+    description: `Create a new calendar event in the primary calendar. 
+
+**CRITICAL TIMEZONE AND DURATION HANDLING:**
+- Use the user's timezone as specified in the agent instructions (check the instructions for the exact timezone and offset)
+- When user provides a start time (e.g., "2pm", "2:00 PM", "14:00"), interpret it in the user's timezone
+- When user specifies duration (e.g., "30 mins", "1 hour", "2 hours"), calculate end time = start time + duration
+- Always provide start and end as ISO 8601 strings with timezone offset (e.g., '2024-12-05T14:00:00+05:30' for 2pm in IST)
+- The timezone offset format should match what's specified in the agent instructions
+- If user says "tomorrow at 2pm for 30 mins":
+  * Start: tomorrow's date at 14:00:00 with correct timezone offset
+  * End: tomorrow's date at 14:30:00 with correct timezone offset (start + 30 minutes)
+- If user says "meetup, duration 30 mins" without specifying time, ask for the time first, then calculate end = start + 30 minutes
+
+**Examples (using IST as example, but use user's actual timezone):**
+- "tomorrow at 2pm for 30 mins" → start: "2024-12-05T14:00:00+05:30", end: "2024-12-05T14:30:00+05:30"
+- "today at 5pm for 1 hour" → start: "2024-12-04T17:00:00+05:30", end: "2024-12-04T18:00:00+05:30"`,
     inputSchema: z.object({
       summary: z.string(),
       description: z.string().optional(),
-      start: z.string(),
-      end: z.string(),
+      start: z.string().describe("Start time in ISO 8601 format with timezone offset (e.g., '2024-12-05T14:00:00+05:30' for 2pm IST). MUST include timezone offset."),
+      end: z.string().describe("End time in ISO 8601 format with timezone offset (e.g., '2024-12-05T14:30:00+05:30' for 2:30pm IST). MUST be calculated as start + duration if user specified duration."),
       attendees: z.array(z.string()).optional(),
       sendCustomEmail: z.boolean().optional(),
     }),

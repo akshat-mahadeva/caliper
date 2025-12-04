@@ -66,7 +66,6 @@ import type {
 } from "@/types/conversation.type";
 import { groq } from "@ai-sdk/groq";
 import { generateText } from "ai";
-import { env } from "./env";
 
 /**
  * Compare a new lead conversation with previous leads using AI
@@ -76,18 +75,40 @@ export async function compareLeadWithPrevious(
   input: ConversationComparisonInput
 ): Promise<ConversationComparisonResult> {
   try {
+    // Truncate conversations to limit tokens:
+    // - Limit to last 5 previous conversations
+    // - Limit to last 15 messages per conversation
+    // - Truncate each message content to max 200 characters
+    const truncatedPrevious: ConversationMessage[][] = input.previousConversations
+      .slice(-5) // Only last 5 conversations
+      .map((conv: ConversationMessage[]) =>
+        conv
+          .slice(-15) // Last 15 messages per conversation
+          .map((msg: ConversationMessage) => ({
+            ...msg,
+            content: msg.content.substring(0, 200), // Max 200 chars
+          }))
+      );
+
+    const truncatedNew: ConversationMessage[] = input.newConversation
+      .slice(-15) // Last 15 messages
+      .map((msg: ConversationMessage) => ({
+        ...msg,
+        content: msg.content.substring(0, 200), // Max 200 chars
+      }));
+
     // Format previous conversations for comparison
-    const previousConversationsText = input.previousConversations
-      .map((conv, idx) => {
+    const previousConversationsText = truncatedPrevious
+      .map((conv: ConversationMessage[], idx: number) => {
         const messagesText = conv
-          .map((msg) => `${msg.role}: ${msg.content}`)
+          .map((msg: ConversationMessage) => `${msg.role}: ${msg.content}`)
           .join("\n");
         return `Previous Lead ${idx + 1}:\n${messagesText}`;
       })
       .join("\n\n---\n\n");
 
-    const newConversationText = input.newConversation
-      .map((msg) => `${msg.role}: ${msg.content}`)
+    const newConversationText = truncatedNew
+      .map((msg: ConversationMessage) => `${msg.role}: ${msg.content}`)
       .join("\n");
 
     const campaignContext = input.campaignContext
@@ -99,7 +120,7 @@ Product Details: ${input.campaignContext.productDetails || "N/A"}`
 
 ${campaignContext}
 
-Here are ${input.previousConversations.length} previous lead conversations from this campaign:
+Here are ${truncatedPrevious.length} previous lead conversations from this campaign:
 
 ${previousConversationsText}
 
@@ -144,10 +165,10 @@ Respond in JSON format:
     // Parse JSON response
     try {
       const parsed = JSON.parse(text) as ConversationComparisonResult;
-      
+
       // Validate and clamp priority score
       parsed.priorityScore = Math.min(Math.max(parsed.priorityScore || 50, 0), 100);
-      
+
       // Ensure comparison numbers are valid
       parsed.comparison = {
         betterThan: Math.max(0, parsed.comparison?.betterThan || 0),
@@ -159,7 +180,7 @@ Respond in JSON format:
     } catch (parseError) {
       console.error("Failed to parse AI comparison response:", parseError);
       console.error("Raw response:", text);
-      
+
       // Fallback: use basic scoring if AI parsing fails
       return {
         priorityScore: calculateLeadPriority({
@@ -179,7 +200,7 @@ Respond in JSON format:
     }
   } catch (error) {
     console.error("Error in AI lead comparison:", error);
-    
+
     // Fallback to basic scoring
     return {
       priorityScore: calculateLeadPriority({

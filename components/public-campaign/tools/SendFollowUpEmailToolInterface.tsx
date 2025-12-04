@@ -47,7 +47,9 @@ const SendFollowUpEmailToolInterface = ({
         title="Send Follow-up Email"
         icon={<Mail className="w-4 h-4" />}
       />
-      {part.state === "approval-requested" && (
+      
+      {/* Show approval UI when approval is requested */}
+      {part.state === "approval-requested" && part.approval && (
         <ToolContent className="p-3">
           <div className="space-y-3 p-3">
             <p className="text-sm text-muted-foreground">
@@ -97,9 +99,46 @@ const SendFollowUpEmailToolInterface = ({
           </div>
         </ToolContent>
       )}
-      <ToolContent className="p-3">
-        {part.output ? (
-          part.output.success ? (
+
+      {/* Always show input details when available (for other states) */}
+      {part.input && part.state !== "approval-requested" && (
+        <ToolContent className="p-3">
+          <div className="space-y-3 p-3">
+            <p className="text-sm text-muted-foreground">
+              Preparing to send email:
+            </p>
+            <div className="bg-muted p-3 rounded-md text-sm space-y-1">
+              <div>
+                <strong>To:</strong> {part.input.to}
+              </div>
+              <div>
+                <strong>Subject:</strong> {part.input.subject}
+              </div>
+              <div>
+                <strong>Body:</strong>
+                <div className="mt-1 whitespace-pre-wrap">
+                  {part.input.body}
+                </div>
+              </div>
+            </div>
+            {part.state === "input-streaming" && (
+              <p className="text-xs text-muted-foreground italic">
+                Preparing email details...
+              </p>
+            )}
+            {part.state === "input-available" && !part.output && (
+              <p className="text-xs text-muted-foreground italic">
+                Waiting for approval...
+              </p>
+            )}
+          </div>
+        </ToolContent>
+      )}
+
+      {/* Show output when available */}
+      {part.output && (
+        <ToolContent className="p-3">
+          {part.output.success ? (
             <ToolOutput
               className="bg-transparent p-0 px-0 border-none w-full"
               output={
@@ -111,11 +150,16 @@ const SendFollowUpEmailToolInterface = ({
             />
           ) : (
             <ToolOutput output={null} errorText={part.output.message} />
-          )
-        ) : (
+          )}
+        </ToolContent>
+      )}
+
+      {/* Show error if present and no output */}
+      {!part.output && part.errorText && (
+        <ToolContent className="p-3">
           <ToolOutput output={null} errorText={part.errorText} />
-        )}
-      </ToolContent>
+        </ToolContent>
+      )}
     </Tool>
   );
 };

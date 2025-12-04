@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-// ISO DateTime Schema
+// ISO DateTime Schema - accepts timezone offsets like +05:30
 const isoDateTimeSchema = z
   .string()
-  .datetime({ message: "Invalid ISO datetime" });
+  .datetime({ offset: true, message: "Invalid ISO datetime" });
 
 // Create Event Schema
 export const createEventSchema = z

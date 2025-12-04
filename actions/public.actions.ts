@@ -11,11 +11,9 @@ import { decrypt, encrypt } from "@/lib/encryption";
 import { env } from "@/lib/env";
 import { sendEmailToOwner } from "@/lib/resend";
 import {
-  generateLeadCapturedEmailTemplate,
   generateMeetingBookedEmailTemplate,
 } from "@/lib/email-templates";
 import type {
-  LeadCapturedEmailData,
   MeetingBookedEmailData,
 } from "@/types/email.type";
 import {
@@ -303,7 +301,7 @@ export async function checkOwnerAvailability(
 
     // Determine if time slot is available based on slots array
     const isAvailable = slots.length > 0;
-    
+
     return {
       success: true,
       message: "Availability checked",
@@ -501,6 +499,69 @@ Best regards
         emailError
       );
       // Don't fail the whole operation if email fails
+    }
+
+    // AI-based priority ranking: Compare with previous leads (only after meeting is booked)
+    if (session?.leadId) {
+      try {
+        // Get campaign details for AI ranking
+        const campaign = await prisma.campaign.findUnique({
+          where: { id: validated.campaignId },
+          select: {
+            name: true,
+            publicId: true,
+            ownerId: true,
+            campaignType: true,
+            productDetails: true,
+          },
+        });
+
+        // Get conversation for this lead
+        const leadConversations = await getConversationsByLead(session.leadId);
+
+        if (leadConversations.length > 0 && campaign) {
+          // Get the most recent conversation (should be the current one)
+          const newConversation = leadConversations[leadConversations.length - 1];
+
+          // Get previous conversations from this campaign (excluding current lead)
+          const previousConversations = await getRecentCampaignConversations(
+            validated.campaignId,
+            5 // Compare with up to 5 previous leads (reduced from 10)
+          );
+
+          // Filter out conversations from the current lead
+          const otherLeadConversations = previousConversations
+            .filter((conv) => conv.leadId !== session.leadId)
+            .map((conv) => conv.messages);
+
+          // Only do AI comparison if we have previous leads to compare with
+          if (otherLeadConversations.length > 0) {
+            const comparisonResult = await compareLeadWithPrevious({
+              newConversation: newConversation.messages,
+              previousConversations: otherLeadConversations,
+              campaignContext: {
+                name: campaign.name,
+                type: campaign.campaignType,
+                productDetails: campaign.productDetails,
+              },
+            });
+
+            // Update lead priority score with AI-computed score
+            await prisma.lead.update({
+              where: { id: session.leadId },
+              data: { priorityScore: comparisonResult.priorityScore },
+            });
+
+            console.log(
+              `AI ranking for lead ${session.leadId}: Score ${comparisonResult.priorityScore}/100. ${comparisonResult.reasoning}`
+            );
+          }
+        }
+      } catch (rankingError) {
+        console.error("Error in AI-based priority ranking:", rankingError);
+        // Don't fail the whole operation if AI ranking fails
+        // Meeting still gets booked successfully
+      }
     }
 
     return {
@@ -771,66 +832,7 @@ export async function captureLeadForSession(
       });
     }
 
-    // Get campaign details for AI ranking (email notifications removed)
-    const campaign = await prisma.campaign.findUnique({
-      where: { id: validated.campaignId },
-      select: {
-        name: true,
-        publicId: true,
-        ownerId: true,
-        campaignType: true,
-        productDetails: true,
-      },
-    });
-
-    // AI-based priority ranking: Compare with previous leads
-    try {
-      // Get conversation for this lead
-      const leadConversations = await getConversationsByLead(lead.id);
-
-      if (leadConversations.length > 0) {
-        // Get the most recent conversation (should be the current one)
-        const newConversation = leadConversations[leadConversations.length - 1];
-
-        // Get previous conversations from this campaign (excluding current lead)
-        const previousConversations = await getRecentCampaignConversations(
-          validated.campaignId,
-          10 // Compare with up to 10 previous leads
-        );
-
-        // Filter out conversations from the current lead
-        const otherLeadConversations = previousConversations
-          .filter((conv) => conv.leadId !== lead.id)
-          .map((conv) => conv.messages);
-
-        // Only do AI comparison if we have previous leads to compare with
-        if (otherLeadConversations.length > 0 && campaign) {
-          const comparisonResult = await compareLeadWithPrevious({
-            newConversation: newConversation.messages,
-            previousConversations: otherLeadConversations,
-            campaignContext: {
-              name: campaign.name,
-              type: campaign.campaignType,
-              productDetails: campaign.productDetails,
-            },
-          });
-
-          // Update lead priority score with AI-computed score
-          await prisma.lead.update({
-            where: { id: lead.id },
-            data: { priorityScore: comparisonResult.priorityScore },
-          });
-
-          console.log(
-            `AI ranking for lead ${lead.id}: Score ${comparisonResult.priorityScore}/100. ${comparisonResult.reasoning}`
-          );
-        }
-      }
-    } catch (rankingError) {
-      console.error("Error in AI-based priority ranking:", rankingError);
-      // Don't fail the whole operation if AI ranking fails
-      // Lead still gets created with default score
-    }
+    // AI comparison moved to bookMeetingForCampaign - only run after meeting is booked
 
     return {
       success: true,
