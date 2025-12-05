@@ -18,12 +18,13 @@ datasource db {
 // ============================================
 
 model User {
-  id       String  @id @default(cuid())
-  email    String  @unique
-  name     String?
-  image    String? // Google profile picture
-  googleId String? @unique // Google OAuth ID for linking
-  timezone String  @default("UTC")
+  id         String  @id @default(cuid())
+  email      String  @unique
+  name       String?
+  image      String? // Google profile picture
+  googleId   String? @unique // Google OAuth ID for linking
+  timezone   String  @default("UTC")
+  isBetaUser Boolean @default(false)
 
   // OAuth tokens (encrypted in production)
   accessToken  String?   @db.Text

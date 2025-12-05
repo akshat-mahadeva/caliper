@@ -81,8 +81,14 @@ export async function getAccessToken() {
       const userData = await profile.json();
       const user = await prisma.user.findUnique({
         where: { email: userData.email },
-        select: { tokenExpiry: true, refreshToken: true, email: true },
+        select: { tokenExpiry: true, refreshToken: true, email: true, isBetaUser: true },
       });
+
+      // check for beta user
+      const isBetaUser = user?.isBetaUser;
+      if (!isBetaUser) {
+        redirect("/login");
+      }
 
       // Check if token is about to expire (within 5 minutes)
       if (
