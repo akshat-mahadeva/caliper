@@ -45,6 +45,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LogoUploader } from "./LogoUploader";
+import { useRouter } from "next/navigation";
 
 const stepSchema = z.object({
   campaignType: z.enum([
@@ -110,6 +111,7 @@ export default function CreateCampaignForm({
 }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
+  const router = useRouter();
 
   const methods = useForm<FormValues>({
     resolver: zodResolver(stepSchema) as Resolver<FormValues>,
@@ -137,7 +139,7 @@ export default function CreateCampaignForm({
 
     try {
       setIsSubmitting(true);
-      await create.mutateAsync({
+      const data = await create.mutateAsync({
         ownerId: user.id,
         name: values.name,
         type: "chat",
@@ -150,12 +152,19 @@ export default function CreateCampaignForm({
         productLink: values.productLink,
         logoUrl: values.logoUrl,
       });
-      toast.success("Campaign created successfully!");
+
+
       // Wait briefly for query invalidation and toast to render
       await new Promise((resolve) => setTimeout(resolve, 300));
+
+
       setOpen(false);
       methods.reset();
       setStep(1);
+
+      router.push(`/campaigns/${data.id}`);
+      toast.success("Campaign created successfully!");
+
     } catch (err) {
       console.error("Campaign creation error:", err);
       const message = (err as Error)?.message ?? "Failed to create campaign";
@@ -214,8 +223,8 @@ export default function CreateCampaignForm({
                       currentStep > s.number
                         ? "bg-primary border-primary text-primary-foreground"
                         : currentStep === s.number
-                        ? "border-primary/60 text-primary"
-                        : "border-muted-foreground/25 text-muted-foreground"
+                          ? "border-primary/60 text-primary"
+                          : "border-muted-foreground/25 text-muted-foreground"
                     )}
                   >
                     {currentStep > s.number ? (

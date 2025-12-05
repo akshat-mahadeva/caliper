@@ -16,20 +16,20 @@ export async function sendConfirmationEmail(
   html: string
 ): Promise<EmailSendResult> {
   try {
-    // const result = await resend.emails.send({
-    //     from: `RisinLoop <${env.RISINLOOP_ADMIN_EMAIL}>`,
-    //     to: [to],
-    //     subject: subject,
-    //     html: html,
-    // });
+    const result = await resend.emails.send({
+      from: `RisinLoop <${env.RISINLOOP_ADMIN_EMAIL}>`,
+      to: [to],
+      subject: subject,
+      html: html,
+    });
 
-    // if (result.error) {
-    //     console.error('Resend API error:', result.error);
-    //     return {
-    //         success: false,
-    //         error: result.error.message || 'Failed to send email',
-    //     };
-    // }
+    if (result.error) {
+      console.error('Resend API error:', result.error);
+      return {
+        success: false,
+        error: result.error.message || 'Failed to send email',
+      };
+    }
 
     return {
       success: true,

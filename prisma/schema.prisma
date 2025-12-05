@@ -74,7 +74,7 @@ model Campaign {
   meetings      Meeting[]
   sessions      Session[]
   conversations Conversation[]
-  user          User?          @relation(fields: [userId], references: [id])
+  user          User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId        String?
 }
 
@@ -88,7 +88,7 @@ enum CampaignType {
 model Lead {
   id         String   @id @default(cuid())
   campaignId String
-  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   name  String?
   email String?
@@ -106,7 +106,7 @@ model Lead {
 model Meeting {
   id         String   @id @default(cuid())
   campaignId String
-  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   leadId String?
   lead   Lead?   @relation(fields: [leadId], references: [id])
@@ -122,7 +122,7 @@ model Session {
   id String @id @default(cuid())
 
   campaignId String
-  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   leadId String?
   lead   Lead?   @relation(fields: [leadId], references: [id])

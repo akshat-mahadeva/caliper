@@ -150,10 +150,9 @@ export async function updateCampaign(id: unknown, data: unknown) {
   });
 }
 
-export async function deleteCampaign(id: unknown) {
-  const validatedId = validateOrThrow(campaignIdSchema, id);
-  await requireCampaignOwnership(validatedId);
-  return await prisma.campaign.delete({ where: { id: validatedId } });
+export async function deleteCampaign(id: string) {
+  const user = await getCurrentUserId();
+  return await prisma.campaign.delete({ where: { id: id, ownerId: user } });
 }
 
 export async function getCampaignAnalytics(campaignId: unknown) {
