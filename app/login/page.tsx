@@ -30,14 +30,14 @@ export default function LoginPage() {
         transition={{ duration: 0.3 }}
         className="w-full max-w-md"
       >
-        <Card className="border">
+        <Card>
           <CardHeader>
             <Image
-              src="/logos/risinloop_logo.svg"
+              src="/logos/risinloop-logo.png"
               height={50}
               width={50}
               alt="RisinLoop Logo"
-              className="mb-1"
+              className="mb-1 rounded-lg"
             />
 
 
